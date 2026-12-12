@@ -76,6 +76,10 @@ run "separate_private_runner" {
 }
 run "explicit_running_session" {
   command = apply
+  assert {
+    condition     = output.android_key_rotation == null
+    error_message = "Ordinary starts must not prepare key changes."
+  }
   variables { android_runner_state = "running" }
   assert {
     condition     = aws_ec2_instance_state.android_runner.state == "running"
@@ -102,4 +106,47 @@ run "reject_unrecognized_state" {
   command = plan
   variables { android_runner_state = "terminated" }
   expect_failures = [var.android_runner_state]
+}
+
+run "stage_runner_key" {
+  command = apply
+  variables {
+    android_runner_state = "running"
+    android_key_rotation = "stage"
+  }
+  assert {
+    condition = output.android_key_rotation == join(" ", [
+      "stage", run.separate_private_runner.android_runner.instance_id,
+      var.deployment_revision, filesha256("lib/rotate_android_key.py"),
+      filesha256("android-runner.pub"), sha256("AAAAC3NzaC1lZDI1NTE5AAAAIExamplePublicKeyForTerraformTests")
+    ])
+    error_message = "Bind the handoff to the retained instance and reviewed revision without emitting keys."
+  }
+}
+
+run "retire_runner_key" {
+  command = apply
+  variables {
+    android_runner_state = "running"
+    android_key_rotation = "retire"
+  }
+  assert {
+    condition     = startswith(output.android_key_rotation, "retire ${run.separate_private_runner.android_runner.instance_id} ")
+    error_message = "Retirement requires its own explicit operation for this runner."
+  }
+}
+
+run "reject_stopped_rotation" {
+  command = plan
+  variables { android_key_rotation = "stage" }
+  expect_failures = [var.android_key_rotation]
+}
+
+run "reject_unknown_rotation" {
+  command = plan
+  variables {
+    android_runner_state = "running"
+    android_key_rotation = "replace"
+  }
+  expect_failures = [var.android_key_rotation]
 }

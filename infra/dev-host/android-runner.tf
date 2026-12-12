@@ -9,6 +9,21 @@ variable "android_runner_state" {
   }
 }
 
+variable "android_key_rotation" {
+  description = "Optional operator handoff for the retained runner's forge account."
+  type        = string
+  default     = "none"
+
+  validation {
+    condition     = var.android_key_rotation == "none" || (var.android_runner_state == "running" && contains(["stage", "retire"], var.android_key_rotation))
+    error_message = "Key rotation requires a running runner and an explicit stage or retire operation."
+  }
+}
+
+locals {
+  android_public_key = trimspace(file("${path.module}/android-runner.pub"))
+}
+
 data "cloudinit_config" "android_runner" {
   gzip          = true
   base64_encode = true
@@ -17,7 +32,7 @@ data "cloudinit_config" "android_runner" {
     content_type = "text/cloud-config"
     content = templatefile("${path.module}/templates/android-runner.yaml.tftpl", {
       desktop_ssh_public_key      = trimspace(var.desktop_ssh_public_key)
-      runner_ssh_public_key       = trimspace(file("${path.module}/android-runner.pub"))
+      runner_ssh_public_key       = local.android_public_key
       tailscale_federation_helper = file("${path.module}/lib/tailscale_federation.py")
       federation_config = jsonencode({
         client_id = var.tailscale_federation_client_id
@@ -95,5 +110,27 @@ output "android_runner" {
     tailscale_hostname = "forge-android-01"
     requested_state    = var.android_runner_state
     automatic_stop     = "4 hours after boot"
+  }
+}
+
+# The operator carries these public identifiers from the protected apply to
+# the private runner. Neither HCP nor GitHub needs a desktop SSH credential.
+output "android_key_rotation" {
+  description = "Phase, instance, revision, installer and public file digests, desktop key blob digest. This does not establish live installation."
+  value = var.android_key_rotation == "none" ? null : join(" ", [
+    var.android_key_rotation,
+    aws_instance.android_runner.id,
+    var.deployment_revision,
+    filesha256("${path.module}/lib/rotate_android_key.py"),
+    filesha256("${path.module}/android-runner.pub"),
+    sha256(split(" ", trimspace(var.desktop_ssh_public_key))[1]),
+  ])
+
+  precondition {
+    condition = (
+      can(regex("^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}( [ -~]+)?$", local.android_public_key)) &&
+      split(" ", local.android_public_key)[1] != split(" ", trimspace(var.desktop_ssh_public_key))[1]
+    )
+    error_message = "A single dedicated Ed25519 public key distinct from the desktop key is required."
   }
 }

@@ -112,3 +112,21 @@ The protected replacement apply completed; the new runner booted Android. This
 follow-up restores the runner guards before any subsequent apply. The one-use
 replacement exception has expired. See tasks for actual evidence and remaining
 app/stop-start acceptance. See the [recovery procedure](../../runbooks/android-emulator-runner.md).
+
+## Retained-runner SSH rotation (ER-03 / AC-03)
+
+The deployment roles cannot send SSM commands and the retained instance
+ignores cloud-init updates. Keep infrastructure changes in the existing
+protected pipeline. The optional running-only stage or retire input gives
+the operator the instance ID, revision and digests of the reviewed installer,
+public file and desktop key blob. Use these from the corresponding successful
+apply. This is an operator check, not a signed authorization token. No SSH
+credentials enter the workflow. Ordinary starts and stops default to none.
+
+The [account installer](../../infra/dev-host/lib/rotate_android_key.py)
+runs as forge through the existing private desktop session for staging.
+It checks the runner identity, desktop entry and known key baseline, locks
+the directory during reconciliation and atomically publishes a mode-0600
+file, preserving other entries. Retire only from a fresh verified new-key
+session after separate protected review. Evidence, failure handling and
+rollback follow the [rotation procedure](../../runbooks/android-emulator-runner.md#rotate-the-dedicated-key-on-the-retained-runner).

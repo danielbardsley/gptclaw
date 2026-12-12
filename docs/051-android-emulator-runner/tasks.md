@@ -96,3 +96,18 @@ changed local Markdown links resolve, and Git whitespace checks passed. The
 DogStats project-specific skill also passed the skill-creator validator; shared
 skill materialization preview remained unchanged. Full repository/Terraform,
 application builds and device checks were not run for this documentation change.
+
+## Dedicated key rotation (December 11, 2026)
+
+- [x] **T7 / ER-03:** Replace only the reviewed client public key in source,
+  document the forge-owned directory outside project checkouts and implement
+  the protected stage/retire handoff and unprivileged account installer.
+  Local Terraform formatting and validation, 35 Terraform tests with mocked
+  AWS and five synthetic rotation tests passed. The new key file permissions
+  and public fingerprint were checked locally. The private tailnet peer was
+  offline and direct instance state inspection was denied to the host role.
+- [ ] **T8 / AC-03:** Record review and protected plan/apply links for each
+  phase, retained instance identity, desktop recovery and verified host trust,
+  fresh dedicated login before and after retirement, and final stop. See the
+  [operator procedure](../../runbooks/android-emulator-runner.md#rotate-the-dedicated-key-on-the-retained-runner).
+  Pending live evidence. This does not complete T5 or T6.
