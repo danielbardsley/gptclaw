@@ -6,6 +6,12 @@ implementation, installed provider, cloud jobs and device acceptance have separa
 evidence. Check `gptclawctl --version`; this runbook does not install a provider.
 Existing `build` remains unsigned JavaScript/assets. EAS submission is explicit.
 
+For the existing two-host DogStats setup, follow the
+[Android runner contract](android-emulator-runner.md#development-and-test-host-contract):
+forge-dev owns source, checks and build orchestration; forge-android runs the
+emulator and tests the inspected artifact. Runner availability does not establish
+an APK build path, account approval or monorepo binding support.
+
 ## Prepare source and account scope
 
 Choose `expo-development@1.0.0` for standalone native storage checks or

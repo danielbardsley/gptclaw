@@ -7,14 +7,61 @@ One separate M7i instance runs Android; Dogstats remains on the existing host.
 Only synthetic test data belongs on this appliance. No project volume, backend,
 credentials or Tailscale state are copied.
 
+## Development and test host contract
+
+The project owner reconfirmed this split on December 11, 2026 (America/New_York):
+
+| Host | Responsibility |
+|---|---|
+| forge-dev (existing development host) | DogStats monorepo, editing, Git, source checks, reviewed build orchestration, backend, database and retained project data |
+| forge-android (`forge-android-01`) | Existing accelerated emulator, inspected APK installation, native interaction and private synthetic test evidence |
+
+Invoke Android tests from forge-dev through the existing private SSH/ADB path.
+Do not move the repository/backend/database to the runner or start a local emulator
+on forge-dev as a fallback. The runner is a test appliance; it does not become an
+APK compiler merely because it can run Android. Use the project's actual reviewed
+build contract from forge-dev; JavaScript export is not an installable APK.
+
+Before a session, read the project's local steering and Android skill, verify the
+runner's current reachability and the exact APK/source/package/signing identity,
+and select serial `127.0.0.1:15555` only after verifying its tunnel endpoint.
+Historical Android boot evidence is not current readiness. If stopped, use the
+protected state plan/apply procedure below within the authorized test scope;
+require no replacement/destruction or unrelated changes. Do not use direct EC2
+start/stop, remove guards or repair the host to bypass a failure.
+
+The current DogStats scaffold is a source monorepo at `/srv/forge/projects/dogstats`
+with `api/` and `mobile/`. Its Expo Go starter supplies JS exports, not an APK.
+Managed backend binding currently requires separate canonical Git roots; the
+monorepo has no reviewed activation/binding or native APK build contract yet.
+Record these gaps before installation/journey claims, and continue independent
+source work. Do not copy an old local binding, credential or unrelated APK to
+make the new scaffold appear configured.
+
+The local SSH key, host trust, platform-tools and APK paths from earlier DogStats
+work are historical references. Confirm their existence and ownership without
+reading key contents; the new scaffold does not recreate them. Missing access or
+a host-key mismatch needs the reviewed operator path, not key regeneration,
+`StrictHostKeyChecking=no`, public ingress or a replacement emulator.
+
+Retain installed app data during upgrades. Exercise the selected approved product
+journey and reopen its saved result; do not assume the old walk/notes journey is
+the new scaffold's product specification. Keep bounded screenshots/logs private,
+label emulator evidence, and report source, APK, install, journey and physical
+qualification separately. Stop this runner through the protected workflow and
+close only the session-owned tunnel when the test session ends. The four-hour
+timer is a backstop, not completion evidence.
+
 ## Provision and start/stop
 
 After review/merge, open the [Terraform development host workflow](https://github.com/danielbardsley/gptclaw/actions/workflows/terraform-dev-host.yml).
 Run on **main**, operation **plan**, Android runner state **running**. Inspect
-the HCP plan: expected additions are `aws_instance.android_runner` and
-`aws_ec2_instance_state.android_runner`, cloud-init/output changes and ordinary
-revision tags. Reject unexpected existing-host replacement, project-volume
-resize/detach/destruction, ingress or IAM expansion. Then dispatch **apply**,
+the HCP plan: for initial provisioning only, expected additions are `aws_instance.android_runner`
+and `aws_ec2_instance_state.android_runner`, cloud-init/output changes and ordinary
+revision tags. For an existing runner start/stop, require a retained instance and
+disk with only the intended state change and reviewed incidental updates. Reject
+unexpected existing-host replacement, project-volume resize/detach/destruction,
+ingress or IAM expansion. Then dispatch **apply**,
 state **running**, confirmation **gptclaw-dev-host**, with existing environment
 approvals. Retain the revision and GitHub/HCP links. Never apply locally.
 
@@ -36,8 +83,8 @@ runner, retaining its creation setting and all destruction/storage/access guards
 The pinned provider derives that ForceNew field from a current association, which
 can be absent during a normal stop. This is a likely cause, not a verified live
 attribute reading: the host role was denied read-only `DescribeInstances` and no
-permission was expanded. After reviewing/merging the correction, use a new plan
-on current main. Require no runner replacement/deletion or unrelated mutation
+permission was expanded. The correction merged as `07e66ab` in PR #114. Use a
+fresh plan on current main. Require no runner replacement/deletion or unrelated mutation
 before apply. Actual retained-disk restart remains pending until that succeeds.
 
 ## First-boot SSH runtime-directory failure
@@ -88,16 +135,18 @@ If bootstrap fails, use reviewed SSM/operator diagnosis; never open public ingre
 or grant forge sudo. The owner accepted Android SDK terms for this runner on
 October 30, 2026; bootstrap records `/home/forge/android/license-accepted`.
 
-From the development host, leave this tunnel running (use the actual tailnet DNS
-name if the short hostname is not resolved):
+From forge-dev, replace `/absolute/private/runner-key` with the confirmed existing
+dedicated key path, then leave this tunnel running. Use the verified tailnet DNS
+name if the short hostname is not resolved. Keep saved SSH host-key checks enabled:
 
 ```sh
 ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-  -i /srv/forge/projects/dogstats/.local/android/emulator-runner-access/id_ed25519 \
+  -i /absolute/private/runner-key \
   -L 127.0.0.1:15555:127.0.0.1:5555 forge@forge-android-01
 ```
 
-Connect using Dogstats' pinned `platform-tools/adb connect 127.0.0.1:15555`;
+Verify the existing pinned platform-tools executable on forge-dev, then use its
+`adb connect 127.0.0.1:15555`;
 always select serial `127.0.0.1:15555` for subsequent commands. Check `sys.boot_completed`
 equals **1**, inspect a launcher screenshot and exercise input. As forge on the
 runner, verify `/dev/kvm` is readable/writable, `emulator -accel-check` succeeds,
@@ -105,14 +154,16 @@ runner, verify `/dev/kvm` is readable/writable, `emulator -accel-check` succeeds
 shows only loopback emulator/ADB listeners. Confirm any authorization prompt
 belongs to this dedicated emulator; don't control an unrelated phone.
 
-Install the inspected APK; verify version, actual app screens and Android access
-to `forge-dev-01-4.tail8c3304.ts.net` API/issuer ports 8443/8444. Test synthetic
-sign-in → walk → stops/notes → End → Save → History/reopen against the original
-design. Don't capture credentials, inbox action links or real private locations.
+For the earlier walk application only, the recorded target used private API/issuer
+ports 8443/8444 on the development host and the synthetic journey
+sign-in → walk → stops/notes → End → Save → History/reopen. Reconfirm its current
+contract before reuse. For the new monorepo, select its product journey and approved
+private API binding first; do not inherit the old ports, APK or acceptance claims.
+Do not capture credentials, inbox action links or real private locations.
 Emulated GPS does not establish physical-device recording/battery acceptance.
 
 Stop only this runner through Terraform when finished; close its SSH tunnel.
 Preserve the disk on failure. Removal/replacement requires a reviewed change to
-its destruction guard. The private key stays in ignored Dogstats local storage;
-retiring the public key in source alone does not revoke an already provisioned
+its destruction guard. Keep the confirmed dedicated private key in its reviewed
+private storage; retiring the public key in source alone does not revoke an already provisioned
 authorized_keys entry. Source rollback likewise does not roll back disk data.
