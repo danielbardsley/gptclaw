@@ -38,3 +38,17 @@ baselines; missing measurements never constitute a pass. Migration static
 analysis is advisory: backup/restore and managed plan/apply gates remain required.
 Release-note generation produces a local reviewed draft only, never tags or
 publishes. Historical releases and existing applications are not auto-upgraded.
+
+## Product-specific verification
+
+Use the project's requirements and reviewed contracts to choose journeys.
+A template name describes the original example. Keep screen labels, routes,
+payloads and tables in application-owned scenarios. Replace those scenarios
+with the first product journey while preserving the underlying assertions.
+Keep the most recent released client as a compatibility fixture when applicable.
+
+Build shared checks from the application's actual API and database metadata.
+Check generated clients against reviewed contract snapshots. Use dedicated
+synthetic records for migrations and restore checks. Run a real product journey
+separately to prove the UI, API and storage work together. Include a regression
+case for an unrelated resource when changing a reusable adapter.

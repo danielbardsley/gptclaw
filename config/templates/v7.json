@@ -1626,7 +1626,12 @@
         {
           "source": "api/tests/conftest.py",
           "output": "api/tests/conftest.py",
-          "sha256": "518adcbe2fbcda13066612944250b018c32935d65da4a35be83b66936048a30d"
+          "sha256": "a141531b3cffa795a1d1e598690bb48c09340d0b45fd2757e5df0b182f943271"
+        },
+        {
+          "source": "api/tests/example_data.py",
+          "output": "api/tests/example_data.py",
+          "sha256": "48250da1d40f019273a67e4e4065817bfb86b50863117fba0fe0324afe2dff1f"
         },
         {
           "source": "api/tests/test_api.py",
@@ -1724,7 +1729,7 @@
           "sha256": "5374ab510845e3df1ccaef64bebe52723effff120d42f61516ee196e9f370b89"
         }
       ],
-      "digest": "457ddeaa01d066f8dc8c656cac915e4c2f18d7fe7c5bef90d6259e452426b943"
+      "digest": "c1f3e5e9b97228fbd5cf8a388d765aab67433821d8d9b427300305ca81709c41"
     },
     {
       "id": "expo-notes",

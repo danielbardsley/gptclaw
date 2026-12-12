@@ -33,9 +33,9 @@ class QualityTests(unittest.TestCase):
     def test_current_shared_gates_have_no_sample_resource_dependency(self):
         releases = ROOT/'templates/apps/releases'
         paths = {
-            'fastapi-postgres': ['api/scripts/quality.py', 'checks/verify.py',
+            'fastapi-postgres': ['api/tests/conftest.py', 'api/scripts/quality.py', 'checks/verify.py',
                                  'checks/v1-client/check.cjs', 'checks/v1-client/performance.cjs'],
-            'notes-postgres': ['api/scripts/quality.py', 'checks/verify.py',
+            'notes-postgres': ['api/tests/conftest.py', 'api/scripts/quality.py', 'checks/verify.py',
                                'checks/v1-client/check.cjs', 'checks/v1-client/performance.cjs',
                                'checks/browser.cjs'],
             'notes': ['api/scripts/quality.py', 'checks/verify.py', 'checks/browser.cjs'],

@@ -24,7 +24,7 @@ arguments, never commands extracted from log text. Use finite subprocess timeout
 4. For an emulator, inject a synthetic route through its documented location
    interface (platform-tools commonly uses `emu geo fix LONGITUDE LATITUDE`).
    Verify the application observes recording progress; command success is not
-   that observation. Use synthetic accounts/notes and retain original operation
+   that observation. Use synthetic application data and retain original operation
    identity for uncertain Start/Save retries rather than creating duplicate work.
 5. Exercise the normal journey and reopen its persisted result. Then select the
    relevant interruption: background/return, network outage/recovery, app restart

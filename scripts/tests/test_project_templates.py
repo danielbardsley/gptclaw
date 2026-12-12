@@ -190,7 +190,7 @@ class Tests(unittest.TestCase):
                                   template_version=release['version'])
                 root = result
                 record = json.loads((root/'docs/starter-guidance-provenance.json').read_text())
-                self.assertEqual(record['version'], '1.1.0')
+                self.assertEqual(record['version'], '1.1.1')
                 import hashlib
                 for target, item in record['files'].items():
                     self.assertEqual(item['sha256'], hashlib.sha256((root/target).read_bytes()).hexdigest())

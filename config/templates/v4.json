@@ -1619,7 +1619,12 @@
         {
           "source": "api/tests/conftest.py",
           "output": "api/tests/conftest.py",
-          "sha256": "518adcbe2fbcda13066612944250b018c32935d65da4a35be83b66936048a30d"
+          "sha256": "a141531b3cffa795a1d1e598690bb48c09340d0b45fd2757e5df0b182f943271"
+        },
+        {
+          "source": "api/tests/example_data.py",
+          "output": "api/tests/example_data.py",
+          "sha256": "48250da1d40f019273a67e4e4065817bfb86b50863117fba0fe0324afe2dff1f"
         },
         {
           "source": "api/tests/test_api.py",
@@ -1882,7 +1887,7 @@
           "sha256": "4f1f6cde254a5d5e6a4b7a03d1f56a45366427388e896a6ed06c253f02b31b10"
         }
       ],
-      "digest": "250ab33bee77f52d773d4240931b8c18c53e1ff741856b832bfa10f89302bf29"
+      "digest": "253ed10cead59b5e86549b3ad1d6b825079c4a55a7d6df123be693582d54fce1"
     }
   ]
 }
