@@ -77,3 +77,18 @@ replacement is authorized by this handover update.
   regression/CI and successful replacement receipts exist. Correlate the current
   protected run/revision and remaining original acceptance requirements; do not
   repeat deployment merely to clear the task.
+
+## December 11, 2026 temporary approval (HTP-002 / AC-002)
+
+The project owner approved retaining the five existing channels for SSM,
+AWS CLI, Tailscale, CloudWatch Agent and Codex from December 11 through
+December 18, 2026, inclusive in America/New_York. The earlier approval
+expired November 1. This decision supports Android runner access recovery
+through the shared protected workflow. Scope is limited to the existing
+sources and adapters. No host installation or replacement is authorized.
+
+- [x] Record the five decisions in the profile and [runbook](../../runbooks/manage-host-tools.md#temporary-existing-channel-exceptions)
+  and test the approval dates and refusal outside the window.
+- [ ] The project owner must replace the channels through reviewed versioned
+  sources and verification adapters, or leave provisioning and the protected
+  workflow blocked from December 19. No automatic extension.

@@ -357,10 +357,10 @@
         "exception": {
           "owner": "Daniel",
           "scope": "ssm",
-          "reason": "Preserve the existing reviewed bootstrap source while migrating to the declared profile.",
-          "approved_on": "2026-10-01",
-          "expires_on": "2026-11-01",
-          "removal": "Replace with a reviewed versioned source and verification adapter before expiry; expiry blocks provisioning, not a running host."
+          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
+          "approved_on": "2026-12-11",
+          "expires_on": "2026-12-18",
+          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
         }
       },
       "verification": "ssm-version"
@@ -380,10 +380,10 @@
         "exception": {
           "owner": "Daniel",
           "scope": "aws-cli",
-          "reason": "Preserve the existing reviewed bootstrap source while migrating to the declared profile.",
-          "approved_on": "2026-10-01",
-          "expires_on": "2026-11-01",
-          "removal": "Replace with a reviewed versioned source and verification adapter before expiry; expiry blocks provisioning, not a running host."
+          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
+          "approved_on": "2026-12-11",
+          "expires_on": "2026-12-18",
+          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
         }
       },
       "verification": "aws-cli-version"
@@ -403,10 +403,10 @@
         "exception": {
           "owner": "Daniel",
           "scope": "tailscale",
-          "reason": "Preserve the existing reviewed bootstrap source while migrating to the declared profile.",
-          "approved_on": "2026-10-01",
-          "expires_on": "2026-11-01",
-          "removal": "Replace with a reviewed versioned source and verification adapter before expiry; expiry blocks provisioning, not a running host."
+          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
+          "approved_on": "2026-12-11",
+          "expires_on": "2026-12-18",
+          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
         }
       },
       "verification": "tailscale-version"
@@ -426,10 +426,10 @@
         "exception": {
           "owner": "Daniel",
           "scope": "cloudwatch",
-          "reason": "Preserve the existing reviewed bootstrap source while migrating to the declared profile.",
-          "approved_on": "2026-10-01",
-          "expires_on": "2026-11-01",
-          "removal": "Replace with a reviewed versioned source and verification adapter before expiry; expiry blocks provisioning, not a running host."
+          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
+          "approved_on": "2026-12-11",
+          "expires_on": "2026-12-18",
+          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
         }
       },
       "verification": "cloudwatch-version"
@@ -449,10 +449,10 @@
         "exception": {
           "owner": "Daniel",
           "scope": "codex",
-          "reason": "Preserve the existing reviewed bootstrap source while migrating to the declared profile.",
-          "approved_on": "2026-10-01",
-          "expires_on": "2026-11-01",
-          "removal": "Replace with a reviewed versioned source and verification adapter before expiry; expiry blocks provisioning, not a running host."
+          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
+          "approved_on": "2026-12-11",
+          "expires_on": "2026-12-18",
+          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
         }
       },
       "verification": "codex-version"
