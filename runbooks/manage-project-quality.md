@@ -8,9 +8,9 @@ Managed rollout/deployment remains separately authorized.
 
 ## Select and inspect
 
-Select an exact `1.1.0` quality release for Next.js, FastAPI, Fastify, notes,
-notes-postgres, fastapi-postgres, expo-react-native or expo-notes through existing
-template discovery/creation. Historical releases keep their bytes and explicit
+Select `1.1.0` for Next.js, FastAPI, Fastify and expo-react-native. Select
+`1.1.1` for the five backend and client starters listed below through template
+discovery and creation. Historical releases keep their bytes and explicit
 selection; adoption by existing applications is a reviewed source change. The source
 catalogue's default is Next.js 1.1.0; installed providers retain their current
 catalogue until a separately authorized rollout. Explicit old release selection
@@ -86,7 +86,10 @@ unrestricted URL fetcher. The source provider adds post-start smoke evidence onl
 opt-in with `gptclawctl smoke --project-root ROOT --enable-after-start`; use
 `--disable-after-start` to disable it. It does not change lifecycle health. No
 existing project or test fixture silently enables HTTP probing. `gptclawctl smoke --project-root ROOT` checks an
-already owned service and the existing private ingress; adding
+already owned service and the existing private ingress. For APIs it fetches
+the routed OpenAPI document and checks operations and local references. It never
+guesses a collection, payload or credentials. Run the app's own read/write
+journey separately on synthetic data. Adding
 `--watch-seconds 28800` opts into a bounded, read-only source observer that checks
 changed source revisions. It never starts, restarts or mutates a service. Source
 and activation must remain stable during checks. Independent private client
@@ -97,6 +100,28 @@ Manual keyboard/focus and assistive-technology checks remain necessary for the
 selected product, including errors, focus recovery, contrast, 200% zoom, narrow
 layout, reduced motion and enlarged native text. The initial native matrix is
 Android-first; iOS results must be recorded only when actually executed.
+
+## Adapting a starter to another product
+
+For new projects select exact version `1.1.1` of `fastapi-postgres`, `notes`,
+`notes-postgres`, `expo-notes` or `expo-development-notes` where available.
+Older explicit versions remain reproducible. Existing checkouts need reviewed
+source changes and keep their creation receipts. Never edit a published release.
+
+- Give API operations unique IDs and responses. Compare generated OpenAPI with
+  the accepted snapshot. Review breaking changes before replacing a baseline.
+- Copy the reviewed snapshot into the mobile contract. Run
+  `node checks/contract.cjs --write` in the project toolchain, review changes
+  and run client tests. The generator strips the adapter's leading `/api` once.
+  Its digest covers constraints that do not change TypeScript shapes.
+- Preserve database role checks, forward migration, failure, restore and restart
+  tests. The disposable migration probe owns its own table. Replace the app's
+  synthetic seed and opt-in cleanup with tests of its own resources.
+- Supply a retained client and `checks/v1-client/scenario.cjs` for database
+  projects. Its `read` is a bounded representative read, `before` persists and
+  returns synthetic state, and `after` verifies and cleans that state after
+  both upgrade and restore. Keep browser and device journeys product-specific.
+  An initial demo baseline can change before the first product release.
 
 ## API contracts and migrations
 

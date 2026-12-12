@@ -421,7 +421,7 @@ def dispatch(root, action, component=None, **kwargs):
 
 
 def cross_service(s, resolved):
-    """Run real CRUD in two isolated test containers, separate from live notes."""
+    """Run real CRUD in two isolated test containers, separate from live data."""
     import project_python as py
     api = a.state_for(s['components']['api'])
     web = a.state_for(s['components']['web']) if 'web' in s['components'] else None

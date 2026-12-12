@@ -1,11 +1,16 @@
 # Private mobile Python backends
 
 [SPEC-036](../docs/036-mobile-python-backend/spec.md) adds explicit development
-binding between a canonical Expo notes project and a separate Python/FastAPI +
+binding between a canonical backend-capable Expo project and a separate Python/FastAPI +
 PostgreSQL project. Source support is distinct from installed provider capability
 and physical Android acceptance; consult the [evidence](../docs/036-mobile-python-backend/acceptance.md).
 
 ## Create and bind
+
+Confirm both exact 1.1.1 releases are available with `gptclawctl templates list`
+before using this example. The template identifiers describe the starter.
+Use the project's actual API, schema and acceptance journey. A single Git root
+with nested mobile source needs its own reviewed binding support.
 
 Use a reviewed provider supporting manifest schemas 8/9, group receipt 4 and
 catalogue 7. Existing web/API/group/mobile projects retain their versions and
@@ -13,8 +18,8 @@ behavior. Neither new starter is the implicit default. Replace the synthetic
 example IDs and roots with the exact selected targets.
 
 ```bash
-gptclawctl new example-backend --template fastapi-postgres --template-version 1.0.0 --local-only
-gptclawctl new example-mobile --template expo-notes --template-version 1.0.0 --local-only
+gptclawctl new example-backend --template fastapi-postgres --template-version 1.1.1 --local-only
+gptclawctl new example-mobile --template expo-notes --template-version 1.1.1 --local-only
 gptclawctl db init --project-root /srv/forge/projects/example-backend
 gptclawctl start --project-root /srv/forge/projects/example-backend
 gptclawctl backend bind --project-root /srv/forge/projects/example-mobile --backend-root /srv/forge/projects/example-backend --api-url https://HOST.ts.net/projects/example-backend/api

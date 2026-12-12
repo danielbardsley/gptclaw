@@ -30,6 +30,27 @@ class QualityTests(unittest.TestCase):
         path.write_text(json.dumps(content) if isinstance(content, (dict, list)) else content)
         return path
 
+    def test_current_shared_gates_have_no_sample_resource_dependency(self):
+        releases = ROOT/'templates/apps/releases'
+        paths = {
+            'fastapi-postgres': ['api/scripts/quality.py', 'checks/verify.py',
+                                 'checks/v1-client/check.cjs', 'checks/v1-client/performance.cjs'],
+            'notes-postgres': ['api/scripts/quality.py', 'checks/verify.py',
+                               'checks/v1-client/check.cjs', 'checks/v1-client/performance.cjs',
+                               'checks/browser.cjs'],
+            'notes': ['api/scripts/quality.py', 'checks/verify.py', 'checks/browser.cjs'],
+            'expo-notes': ['checks/contract.cjs', 'checks/contract.test.cjs'],
+            'expo-development-notes': ['checks/contract.cjs', 'checks/contract.test.cjs'],
+        }
+        for family, names in paths.items():
+            root = releases/family/'1.1.1'
+            for name in names:
+                with self.subTest(family=family, name=name):
+                    self.assertNotRegex((root/name).read_text(), r'(?i)(/notes|\bnotes\b|NoteInput|NotesClient|NoteSummary|NotesPage)')
+            if (root/'api/migrations').is_dir():
+                self.assertIn('CREATE TABLE qlt_probe', (root/'checks/verify.py').read_text())
+                self.assertIn('scenario.cjs', (root/'checks/v1-client/check.cjs').read_text())
+
     def test_matrix_routes_static_to_real_export_helper_and_rejects_unknown_adapter(self):
         from unittest.mock import patch
         matrix_spec = importlib.util.spec_from_file_location('quality_templates', ROOT/'scripts/quality_templates.py')
