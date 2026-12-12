@@ -62,3 +62,14 @@ project volume.
 The replacement now has a verified Android boot and inspected launcher screenshot.
 The guard-restoration follow-up is pending merge; app and stop/start acceptance
 remain pending.
+
+## Retained-runner key rotation (December 11, 2026)
+
+The project owner requested rotation of the missing dedicated client key and
+recovery of saved host trust in project-independent storage on forge-dev.
+Extend ER-03 / AC-03 to require a protected, non-destructive start, retention
+of desktop access, an independently verified host fingerprint, a fresh strict
+SSH login with the staged key before removal of the exact prior key, and a
+second successful login afterwards. No new IAM permissions, public access,
+runner replacement or manual SSM repair are in scope. Recording the new
+public key alone does not establish live acceptance.

@@ -71,6 +71,15 @@ on:
         options:
           - stopped
           - running
+      android_key_rotation:
+        description: Prepare a reviewed Android account key change for the operator (requires running)
+        required: false
+        type: choice
+        default: none
+        options:
+          - none
+          - stage
+          - retire
       confirmation:
         description: Enter gptclaw-dev-host to authorize apply
         required: false
@@ -92,6 +101,7 @@ env:
   TERRAFORM_VERSION: "1.16.5"
   WORKING_DIRECTORY: infra/dev-host
   TF_VAR_android_runner_state: ${{ inputs.android_runner_state || 'stopped' }}
+  TF_VAR_android_key_rotation: ${{ inputs.android_key_rotation || 'none' }}
 
 jobs:
   quality:

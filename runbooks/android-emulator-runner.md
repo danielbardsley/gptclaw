@@ -126,6 +126,115 @@ was established on first use through the newly enrolled private tailnet node;
 subsequent connections require that saved host key. Android app and physical
 device acceptance are separate from these runner observations.
 
+## Rotate the dedicated key on the retained runner
+
+This is an operator procedure. A protected apply prepares a handoff for the
+existing `forge` account. It cannot log into the runner. The operator carries
+the approved inputs to the private host using a trusted desktop session for
+staging and a verified new-key session for retirement. No IAM, SSM command,
+ingress, instance replacement or bootstrap replay is needed. The handoff is
+public integrity metadata, not a secret or proof of authorization. Use only
+the matching successful apply. A plan, stale output or restart is insufficient.
+
+### Prepare and start
+
+1. On forge-dev keep `id_ed25519`, `id_ed25519.pub` and `known_hosts` in
+   `/home/forge/.ssh/forge-android-01/`, owned by forge, directory 0700,
+   private key and trust file 0600. This survives project recreation. Root
+   volume replacement requires recovery. Never copy the private key to the
+   runner, a repository or an artifact.
+2. Review [the public key](../infra/dev-host/android-runner.pub) and
+   [installer](../infra/dev-host/lib/rotate_android_key.py) together. For
+   each rotation pin `PREVIOUS` to the outgoing public key's SHA256 fingerprint
+   before replacing the public file. Check the incoming public fingerprint
+   against the local `.pub` using `ssh-keygen -lf`. Cloud-init uses this public
+   file for new instances only. Keep both lifecycle guards in place.
+3. After checks and merge, follow [the protected procedure](#provision-and-startstop)
+   on current main for both **plan** and **apply**, with state **running** and
+   key rotation **stage**. Expect the retained instance, disk, revision tags,
+   requested state and handoff output. Confirm the exact instance ID and private
+   node. Retain the HCP and GitHub run links. The six fields of the successful
+   `android_key_rotation` output are phase, instance ID, Git SHA, installer
+   SHA256, public file SHA256 and SHA256 of the desktop public key's base64 field.
+4. On the desktop use the original desktop identity, with saved host trust.
+   If missing, first verify the runner's host fingerprint independently through
+   approved read-only operator access to that instance. Stop on a mismatch.
+   Keep the working recovery session open until a fresh login succeeds.
+
+```powershell
+ssh -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i "$env:USERPROFILE\.ssh\id_ed25519_forge_dev" forge@forge-android-01
+```
+
+In that trusted runner session, confirm `id -un` is `forge`, check
+`cat /var/lib/cloud/data/instance-id` against the apply, and record the host
+fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+This host fingerprint differs from the client fingerprint.
+
+### Apply the reviewed account change
+
+In Bash on the runner as forge, substitute the six space-separated fields
+from the successful apply (without surrounding Terraform quotes). Check the
+phase before use. The subshell downloads only the reviewed installer and
+public file, verifies both **before** execution and removes its own copies.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  read -r phase instance revision script_hash public_hash desktop_hash <<< 'PASTE_SIX_FIELDS_HERE'
+  [[ $phase == stage || $phase == retire ]]
+  [[ $revision =~ ^[0-9a-f]{40}$ ]]
+  [[ $script_hash =~ ^[0-9a-f]{64}$ && $public_hash =~ ^[0-9a-f]{64}$ ]]
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/rotate_android_key.py" "$tmp/android-runner.pub"; rmdir "$tmp"' EXIT
+  cd "$tmp"
+  base="https://raw.githubusercontent.com/danielbardsley/gptclaw/$revision/infra/dev-host"
+  curl -fsS --max-time 30 "$base/lib/rotate_android_key.py" -o rotate_android_key.py
+  curl -fsS --max-time 30 "$base/android-runner.pub" -o android-runner.pub
+  printf '%s  %s\n' "$script_hash" rotate_android_key.py "$public_hash" android-runner.pub | sha256sum -c -
+  python3 -I rotate_android_key.py "$phase" "$instance" "$revision" "$script_hash" "$public_hash" "$desktop_hash"
+)
+```
+
+Staging adds one entry atomically, preserving the old key, desktop key and
+unrelated entries. Unexpected key formats or missing recovery access require
+review. On failure keep the desktop session, resolve the discrepancy and repeat
+the same phase. A retry cannot restore a retired key.
+
+### Verify trust, test and retire
+
+On forge-dev, with the verified runner name, compare the offered Ed25519
+host fingerprint with the independent value above. For first enrollment only,
+enter that exact SHA256 fingerprint at the OpenSSH prompt. Never accept a
+different key or overwrite an existing mismatch. Use the same name every time.
+
+```bash
+access=/home/forge/.ssh/forge-android-01
+runner_ssh=(ssh -F /dev/null -o ConnectTimeout=10 -o IdentitiesOnly=yes
+  -o HostKeyAlgorithms=ssh-ed25519 -o "UserKnownHostsFile=$access/known_hosts"
+  -i "$access/id_ed25519")
+umask 077
+"${runner_ssh[@]}" -o StrictHostKeyChecking=ask forge@forge-android-01 'hostname; id -un; cat /var/lib/cloud/data/instance-id'
+"${runner_ssh[@]}" -o StrictHostKeyChecking=yes forge@forge-android-01 'hostname; id -un; cat /var/lib/cloud/data/instance-id'
+```
+
+Both logins must identify `forge-android-01`, `forge` and the applied instance.
+If verification fails, leave the old key in place. Preserve the recovery session
+and disk for diagnosis. For rollback before retirement use a reviewed change
+removing only the staged fingerprint, then reconcile the public file through
+review. A Git revert alone does not update the account.
+
+Only after successful verification, repeat the protected plan and apply with
+**running** and **retire**. Require the same instance and reviewed keys.
+From forge-dev open a fresh `"${runner_ssh[@]}" -o StrictHostKeyChecking=yes forge@forge-android-01`
+session and repeat [the account step](#apply-the-reviewed-account-change)
+using the new **retire** output. It removes only the pinned prior fingerprint,
+requires the replacement and desktop keys and tolerates a completed retry.
+Recheck both logins before closing recovery access. Record sanitized results,
+then use the protected workflow with **stopped** and rotation **none** when done.
+If interrupted by automatic shutdown, use a fresh reviewed start and recheck
+identity before resuming. Never reauthorize a missing private key for rollback.
+
 ## Connect and verify
 
 Bootstrap downloads approximately 2.3 GB of pinned Android archives. Terraform
@@ -135,13 +244,14 @@ If bootstrap fails, use reviewed SSM/operator diagnosis; never open public ingre
 or grant forge sudo. The owner accepted Android SDK terms for this runner on
 October 30, 2026; bootstrap records `/home/forge/android/license-accepted`.
 
-From forge-dev, replace `/absolute/private/runner-key` with the confirmed existing
-dedicated key path, then leave this tunnel running. Use the verified tailnet DNS
-name if the short hostname is not resolved. Keep saved SSH host-key checks enabled:
+From forge-dev, use the confirmed dedicated key and saved trust. Keep the
+verified name consistent with enrollment. Leave this tunnel running:
 
 ```sh
 ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-  -i /absolute/private/runner-key \
+  -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+  -o UserKnownHostsFile=/home/forge/.ssh/forge-android-01/known_hosts \
+  -i /home/forge/.ssh/forge-android-01/id_ed25519 \
   -L 127.0.0.1:15555:127.0.0.1:5555 forge@forge-android-01
 ```
 
