@@ -66,9 +66,18 @@ def check(root, take_lock=True):
             app.need(not parsed.scheme and not parsed.netloc and not parsed.fragment and parsed.path.startswith(prefix+'/') and not any(part in {'.','..'} for part in urllib.parse.unquote(parsed.path).split('/')), 'invalid')
             fetch(app.INGRESS_PORT, parsed.path+('?' + parsed.query if parsed.query else ''), 'owned document asset')
         if api or contract['schema_version'] in (3, 4):
-            path = '/api/v1/notes?limit=1' if contract['schema_version'] in (3, 4, 8) else '/api/v1/examples?limit=1'
-            data = json.loads(fetch(app.INGRESS_PORT, prefix+path, 'read-only API journey'))
-            app.need(isinstance(data.get('items'), list), 'health')
+            # Only fetch the trusted adapter endpoint. A discovered GET may need
+            # credentials, user input or have application-specific side effects.
+            path = '/api/openapi.json' if contract['schema_version'] in (3, 4, 8) else '/openapi.json'
+            try:
+                data = json.loads(fetch(app.INGRESS_PORT, prefix+path, 'routed API contract'))
+                q.resolve_refs(data)
+            except (ValueError, q.GateError) as error:
+                raise app.AppError('health') from error
+            app.need(any(isinstance(methods, dict) and any(
+                method in {'get','post','put','delete','patch','head','options','trace'}
+                and isinstance(operation, dict) and operation.get('responses')
+                for method, operation in methods.items()) for methods in data['paths'].values()), 'health')
         app.need(revision == q.source_digest(root), 'conflict')
         current = app.state_for(slug)
         app.need(current and current['operation_id'] == activation and current['phase'] == 'ready', 'conflict')

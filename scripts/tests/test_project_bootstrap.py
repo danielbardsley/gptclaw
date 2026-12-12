@@ -81,7 +81,7 @@ class BootstrapTests(unittest.TestCase):
         self.create()
         record = json.loads((self.dest / b.PROVENANCE).read_text())
         self.assertEqual(record['starter_version'], '1.2.0')
-        self.assertEqual(record['engineering']['version'], '1.1.0')
+        self.assertEqual(record['engineering']['version'], '1.1.1')
         for source, target in b.guidance.RESOURCES.items():
             if target not in record['files']:
                 continue

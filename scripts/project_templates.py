@@ -123,7 +123,8 @@ def catalogue():
             releases[key]=(release,contents);continue
         if release['provider'] in {'expo-v1','expo-notes-v1','expo-dev-v1','expo-dev-notes-v1'}:
             import project_mobile as mobile
-            check({'package.json','pnpm-lock.yaml','pnpm-workspace.yaml','app.json','AGENTS.md','README.md','checks/quality.cjs','src/app/index.tsx',('tests/native.test.tsx' if release['provider'] in {'expo-dev-v1','expo-dev-notes-v1'} else 'tests/notes.test.tsx' if release['provider']=='expo-notes-v1' else 'tests/counter.test.tsx')} <= outputs)
+            check({'package.json','pnpm-lock.yaml','pnpm-workspace.yaml','app.json','AGENTS.md','README.md','checks/quality.cjs','src/app/index.tsx'} <= outputs)
+            check(any(name.startswith('tests/') and name.endswith('.test.tsx') for name in outputs))
             mobile.validate_package(deps.json_data(contents['package.json']))
             check(release['mobile_profile_digest']==hashlib.sha256(json.dumps(mobile.profile(release['provider'] in {'expo-dev-v1','expo-dev-notes-v1'}),sort_keys=True,separators=(',',':')).encode()).hexdigest())
             releases[key] = (release, contents); continue

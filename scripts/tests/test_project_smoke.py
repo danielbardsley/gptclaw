@@ -35,12 +35,24 @@ class Tests(unittest.TestCase):
         p=patch.object(smoke.urllib.request,'build_opener',return_value=self);p.start();self.addCleanup(p.stop)
     def open(self,url,timeout):
         self.calls.append(url)
+        if url.endswith('/openapi.json'):return Response(self.schema)
         if 'api/health' in url:return Response(b'{"status":"ok"}')
         if url.endswith('asset.js'):return Response(b'/* synthetic asset */')
         return Response(b'<main>synthetic</main><script src="/projects/one/asset.js"></script>')
     def test_owned_direct_and_private_ingress_checks(self):
         value=smoke.check(self.root);self.assertEqual(value['state'],'passed');self.assertIn('separate',value['client_acceptance'])
         self.assertTrue(any(':'+str(app.INGRESS_PORT)+'/' in url for url in self.calls))
+    def test_group_api_uses_contract_without_invoking_discovered_routes(self):
+        self.contract.update(schema_version=8,components={'api':{'service':self.contract['service']}})
+        self.state['components']={'api':'one-api'}
+        self.schema=b'{"openapi":"3.1.0","paths":{"/walks":{"post":{"responses":{"201":{"description":"OK"}}}}}}'
+        with patch('project_groups.children', return_value={'api':{}}), patch.object(q,'config',return_value={'template':'fastapi-postgres@1.1.1'}):
+            self.assertEqual(smoke.check(self.root)['state'],'passed')
+            self.assertTrue(self.calls[-1].endswith('/projects/one/api/openapi.json'))
+            self.assertFalse(any('/walks' in url or '/notes' in url for url in self.calls))
+            for self.schema in (b'bad',b'{"openapi":"3.1.0","paths":{"/empty":{}}}'):
+                with self.assertRaises(app.AppError):smoke.check(self.root)
+
     def test_unknown_owner_and_port_refused_before_http(self):
         with patch.object(app,'object_owned',return_value=False):
             with self.assertRaises(app.AppError):smoke.check(self.root)

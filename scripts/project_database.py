@@ -535,10 +535,6 @@ def restore_into(s, item, generation):
     execute(args,dump.read_bytes(),limit=0)
     check(revision(s,generation)==item['revision'],'database-backup')
     check(contents(s,generation)==item['records_digest'],'database-backup')
-    # Compare schema/data contents at SQL level without emitting note payloads.
-    if sql(s,"SELECT to_regclass('public.notes') IS NOT NULL;",generation).strip()=='t':
-        return sql(s,"SELECT count(*) FROM public.notes;",generation).strip()
-    return '0'
 
 
 def verify_backup(s, item):
