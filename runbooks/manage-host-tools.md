@@ -59,12 +59,17 @@ Future source changes and adapters need review; do not bypass the allowlist.
 
 ## Temporary existing-channel exceptions
 
-Daniel approved retaining these existing sources on October 1, 2026, through
-**November 1, 2026 (America/New_York)**. Validation fails from November 2 in that
-zone. Expiry blocks new provisioning attempts; it does not stop running tools.
-Daniel owns replacing each exception before expiry through a reviewed profile/
-adapter change with a supported versioned source and verification. No automatic
-extension, removal or scheduled updater is installed.
+The project owner approved these five existing channels from **December 11
+through December 18, 2026 (America/New_York)** to permit protected Android
+runner recovery while versioned sources await review. The previous approval
+expired November 1. The intervening period remains unapproved.
+
+The project owner must replace the exceptions with reviewed versioned sources
+and verification adapters or let the gate close. From December 19 the shared
+repository check blocks protected plans and applies, including runner starts
+and stops, and the bootstrap refuses provisioning. Finish the session and
+stop the runner before expiry. The exceptions do not install or upgrade tools
+on existing hosts. There is no automatic renewal.
 
 | Component | Existing source and boundary |
 |---|---|

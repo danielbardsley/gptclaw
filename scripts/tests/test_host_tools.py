@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_file_location('host_tools', HELPER)
 ht = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ht)
 BASE = ht.load(ROOT / 'infra/dev-host/host-tools.json')
-TODAY = dt.date(2026, 10, 1)
+TODAY = dt.date(2026, 12, 11)
 
 
 def candidate(version='1.0', host='archive.ubuntu.com'):
@@ -111,8 +111,16 @@ class HostToolsTests(unittest.TestCase):
 
     def test_exception_dates_and_scope(self):
         p = self.profile
-        original_validate(p, dt.date(2026, 11, 1))
-        for day in (dt.date(2026, 9, 30), dt.date(2026, 11, 2)):
+        channels = {c['id']: c['version']['exception'] for c in p['components']
+                    if c['version']['policy'] == 'channel'}
+        self.assertEqual(set(channels), {'ssm', 'aws-cli', 'tailscale', 'cloudwatch', 'codex'})
+        for name, exception in channels.items():
+            with self.subTest(channel=name):
+                self.assertEqual(exception['approved_on'], '2026-12-11')
+                self.assertEqual(exception['expires_on'], '2026-12-18')
+        original_validate(p, TODAY)
+        original_validate(p, dt.date(2026, 12, 18))
+        for day in (dt.date(2026, 12, 10), dt.date(2026, 12, 19)):
             with self.assertRaises(ht.ProfileError):
                 original_validate(p, day)
         for field, value in [('owner', 'someone'), ('scope', 'other'), ('expires_on', 'bad')]:
