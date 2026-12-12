@@ -100,8 +100,6 @@ env:
   TF_VAR_deployment_revision: ${{ github.sha }}
   TERRAFORM_VERSION: "1.16.5"
   WORKING_DIRECTORY: infra/dev-host
-  TF_VAR_android_runner_state: ${{ inputs.android_runner_state || 'stopped' }}
-  TF_VAR_android_key_rotation: ${{ inputs.android_key_rotation || 'none' }}
 
 jobs:
   quality:
@@ -146,7 +144,14 @@ jobs:
 
       - name: Run Terraform tests
         working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: terraform test
+        shell: bash
+        run: |
+          # Even a PR's default dispatch values must stay out of the mock fixtures.
+          if [[ -v TF_VAR_android_runner_state || -v TF_VAR_android_key_rotation ]]; then
+            echo "::error::Android deployment inputs reached the Terraform test environment."
+            exit 1
+          fi
+          terraform test
 
   plan:
     name: Protected remote plan
@@ -191,6 +196,9 @@ jobs:
         id: remote-plan
         working-directory: ${{ env.WORKING_DIRECTORY }}
         shell: bash
+        env:
+          TF_VAR_android_runner_state: ${{ inputs.android_runner_state || 'stopped' }}
+          TF_VAR_android_key_rotation: ${{ inputs.android_key_rotation || 'none' }}
         run: |
           set -o pipefail
           terraform plan -input=false -no-color 2>&1 | tee "$RUNNER_TEMP/terraform-plan.log"
@@ -260,6 +268,9 @@ jobs:
       - name: Run protected remote apply
         working-directory: ${{ env.WORKING_DIRECTORY }}
         shell: bash
+        env:
+          TF_VAR_android_runner_state: ${{ inputs.android_runner_state || 'stopped' }}
+          TF_VAR_android_key_rotation: ${{ inputs.android_key_rotation || 'none' }}
         run: |
           set -o pipefail
           terraform apply -input=false -auto-approve -no-color 2>&1 | tee "$RUNNER_TEMP/terraform-apply.log"

@@ -111,3 +111,19 @@ application builds and device checks were not run for this documentation change.
   fresh dedicated login before and after retirement, and final stop. See the
   [operator procedure](../../runbooks/android-emulator-runner.md#rotate-the-dedicated-key-on-the-retained-runner).
   Pending live evidence. This does not complete T5 or T6.
+
+## December 12, 2026 dispatch correction (T8 / AC-03)
+
+[PR #123](https://github.com/danielbardsley/gptclaw/pull/123) merged as
+`f41053c`. The [first staging dispatch](https://github.com/danielbardsley/gptclaw/actions/runs/48936714812)
+selected `running` and `stage`. The stopped mock fixture inherited the stage
+input and correctly rejected rotation on a stopped instance. The quality job
+failed before remote planning. No apply or account change occurred.
+
+The workflow now passes the two inputs only to the protected Terraform plan
+and apply steps. Local reproduction with the original environment failed as
+observed. With the corrected environment all 35 mocked Terraform cases passed,
+including stopped-state rejection. The new test-step guard rejected each leaked
+input separately. Both protected steps retained the requested state and all
+three rotation choices in the local workflow check. T8 still needs a fresh
+manual plan on the corrected main revision and the remaining live evidence.
