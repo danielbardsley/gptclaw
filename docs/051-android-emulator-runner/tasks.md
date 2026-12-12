@@ -79,3 +79,20 @@ T5 remains open because retained-data stop/start and observed automatic shutdown
 have not been demonstrated. T6 requires actual Dogstats interaction and private
 API/issuer observations; Android boot alone does not complete it. Physical GPS,
 battery and background qualification are not established by this emulator.
+
+## December 11 usage clarification
+
+The project owner reconfirmed development on forge-dev and native Android testing
+on the existing forge-android appliance. The runbooks now distinguish source/build
+orchestration from remote emulator operation, current readiness from historical
+boot evidence, and initial provisioning from retained-instance state changes.
+The new DogStats source monorepo needs its own build/binding/access prerequisites;
+old walk-app paths and test results are historical, not inherited setup.
+This is a documentation update. No runner start/stop, deployment, APK installation
+or Android acceptance was performed; T5 and T6 remain pending.
+
+Documentation verification: all 10 focused repository-guidance tests passed,
+changed local Markdown links resolve, and Git whitespace checks passed. The
+DogStats project-specific skill also passed the skill-creator validator; shared
+skill materialization preview remained unchanged. Full repository/Terraform,
+application builds and device checks were not run for this documentation change.
