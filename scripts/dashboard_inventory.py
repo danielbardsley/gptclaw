@@ -16,6 +16,8 @@ MAX_ENTRIES = 4096
 MAX_OUTPUT = 1024 * 1024
 MAX_REGISTRY = 128 * 1024
 SCAN_SECONDS = 10
+WORKSPACE_DIRS = {'apps', 'packages', 'services'}
+IGNORED_DIRS = {'node_modules', 'vendor', 'build', 'dist', 'coverage', 'venv', 'target', 'out'}
 # Managed source-only task checkouts are never independent dashboard projects.
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}')
 ID = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
@@ -169,15 +171,12 @@ class Scanner:
             return 'unavailable'
         return 'supported' if version in caps.get('runtime_manifest_schemas', caps['project_manifest_schemas']) else 'unsupported'
 
-    def candidate(self, root_fd, name, metadata):
+    def candidate(self, root_fd, name, metadata, prefix=None):
         fd = owned_directory(root_fd, name)
         try:
             info = os.fstat(fd)
-            from project_worktrees import managed
-            from private_apps import AppError
-            try:is_task=managed(self.projects/name)
-            except AppError:raise InventoryError('unsafe-path') from None
-            if is_task:raise FileNotFoundError
+            location = prefix / name if prefix else Path(name)
+            path = self.projects / location
             meta = owned_directory(fd, '.gptclaw')
             try:
                 file_info = os.stat('project.yaml', dir_fd=meta, follow_symlinks=False)
@@ -185,7 +184,12 @@ class Scanner:
                     raise InventoryError('unsafe-manifest')
             finally:
                 os.close(meta)
-            result, contract, code = validate_project(self.projects / name, directory_fd=fd)
+            from project_worktrees import managed
+            from private_apps import AppError
+            try:is_task=managed(path)
+            except AppError:raise InventoryError('unsafe-path') from None
+            if is_task:raise FileNotFoundError
+            result, contract, code = validate_project(path, directory_fd=fd)
             if code:
                 reason = result['errors'][0]['code'] if result.get('errors') else 'internal'
                 raise InventoryError(reason if reason in MESSAGES else 'validation-failed')
@@ -194,12 +198,12 @@ class Scanner:
             if identity(after) != identity(info) or not stat.S_ISDIR(after.st_mode):
                 raise InventoryError('path-changed')
             project = contract['project']
-            root = str(self.projects / name)
+            root = str(path)
             key = hashlib.sha256((root + '\0' + project['id'] + '\0' + str(identity(info))).encode()).hexdigest()[:32]
             components = sorted(contract['components']) if contract['schema_version'] in (3, 4, 8) else [] if contract['schema_version'] in (5,6,9,11,12) else [project['kind']]
             fields = metadata.get((root, project['id']), {})
             row = {'key': key, 'id': project['id'], 'name': project['name'], 'kind': project['kind'],
-                   'components': components, 'location': name, 'manifest_version': contract['schema_version'],
+                   'components': components, 'location': str(location), 'manifest_version': contract['schema_version'],
                    'runtime_support': self.support(contract['schema_version']), 'identity_state': 'valid',
                    'owner': fields.get('owner'), 'repository': fields.get('repository'),
                    'documentation': {'readme': presence(fd, ['README.md']),
@@ -212,11 +216,13 @@ class Scanner:
                 if (contract['schema_version'] in (6,9) and isinstance((self.capabilities or {}).get('expo_go_launch_schemas'),list)
                         and any(type(n) is int and n==1 for n in self.capabilities['expo_go_launch_schemas'])):
                     binding['expo_go']=1
-            return row, binding
+            component_roots = {item['root'] for item in contract.get('components', {}).values() if 'root' in item}
+            return row, binding, component_roots
         finally:
             os.close(fd)
 
     def scan(self):
+        self.bindings = {}
         observed = self.clock()
         result = {'schema_version': 1, 'snapshot_id': '0'*32, 'observed_at': observed, 'last_success_at': None,
                   'freshness': 'unavailable', 'complete': False, 'truncated': False,
@@ -230,42 +236,117 @@ class Scanner:
         bindings = {}
         try:
             root_fd = open_directory(self.projects)
-            names = []
-            with os.scandir(root_fd) as entries:
-                for count, entry in enumerate(entries):
-                    if count >= self.max_entries or self.monotonic() - started >= self.deadline:
-                        result['truncated'] = True
-                        break
-                    if entry.name.startswith('.'):
-                        continue
-                    if not NAME.fullmatch(entry.name):
-                        diagnostics.append({'code': 'unsafe-entry'})
-                        continue
-                    if entry.is_symlink():
-                        diagnostics.append({'code': 'unsafe-path'})
-                        continue
-                    if entry.is_dir(follow_symlinks=False):
-                        names.append(entry.name)
-            names.sort()
-            if len(names) > self.max_candidates:
-                result['truncated'] = True
-            for name in names[:self.max_candidates]:
+            entries_left = self.max_entries
+            candidates_left = self.max_candidates
+
+            def expired():
                 if self.monotonic() - started >= self.deadline:
                     result['truncated'] = True
-                    break
+                    return True
+                return False
+
+            def directories(fd, nested=False):
+                nonlocal entries_left
+                names = []
+                with os.scandir(fd) as entries:
+                    for entry in entries:
+                        if not entries_left or expired():
+                            result['truncated'] = True
+                            break
+                        entries_left -= 1
+                        if entry.name.startswith('.') or nested and entry.name in IGNORED_DIRS:
+                            continue
+                        if not NAME.fullmatch(entry.name) or entry.is_symlink():
+                            if not nested:
+                                diagnostics.append({'code': 'unsafe-path' if entry.is_symlink() else 'unsafe-entry'})
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            names.append(entry.name)
+                return sorted(names)
+
+            def inspect(fd, name, prefix=None):
+                nonlocal candidates_left
+                if not candidates_left or expired():
+                    result['truncated'] = True
+                    return None
+                candidates_left -= 1
                 try:
-                    row, binding = self.candidate(root_fd, name, metadata)
-                    result['rows'].append(row)
-                    bindings[row['key']] = binding
+                    return self.candidate(fd, name, metadata, prefix)
                 except FileNotFoundError:
-                    # No declaration: outside managed inventory, not an invalid project.
-                    continue
-                except PermissionError:
-                    diagnostics.append({'code': 'input_unreadable'})
+                    return None
                 except InventoryError as error:
                     diagnostics.append({'code': str(error)})
-                except OSError:
+                except (OSError, UnicodeError):
                     diagnostics.append({'code': 'input_unreadable'})
+
+            # Prioritize top-level roots. Members share the same budgets and
+            # are collected only beneath a validated, still-pinned application.
+            roots = []
+            for name in directories(root_fd):
+                if expired() or not candidates_left:
+                    result['truncated'] = True
+                    break
+                item = inspect(root_fd, name)
+                if item:
+                    row, binding, components = item
+                    roots.append(item)
+                    result['rows'].append(row)
+                    bindings[row['key']] = binding
+
+            def members(fd, prefix, components, workspace=False):
+                found = []
+                for name in directories(fd, nested=True):
+                    if expired():
+                        break
+                    if name in components:
+                        continue
+                    try:
+                        child = owned_directory(fd, name)
+                        try:
+                            try:
+                                os.stat('.gptclaw', dir_fd=child, follow_symlinks=False)
+                            except FileNotFoundError:
+                                if not workspace and name in WORKSPACE_DIRS:
+                                    excluded = {p.split('/', 1)[1] for p in components if p.startswith(name+'/')}
+                                    nested = members(child, prefix/name, excluded, workspace=True)
+                                    if identity(os.stat(name, dir_fd=fd, follow_symlinks=False)) != identity(os.fstat(child)):
+                                        raise InventoryError('path-changed')
+                                    found.extend(nested)
+                                continue
+                            item = inspect(fd, name, prefix)
+                            if item:
+                                found.append(item)
+                        finally:
+                            os.close(child)
+                    except InventoryError as error:
+                        diagnostics.append({'code': str(error)})
+                    except OSError:
+                        diagnostics.append({'code': 'input_unreadable'})
+                return found
+
+            for parent, binding, components in roots:
+                if expired():
+                    break
+                name = parent['location']
+                try:
+                    fd = owned_directory(root_fd, name)
+                    try:
+                        if identity(os.fstat(fd)) != binding['identity']:
+                            raise InventoryError('path-changed')
+                        children = members(fd, Path(name), components)
+                        if identity(os.stat(name, dir_fd=root_fd, follow_symlinks=False)) != binding['identity']:
+                            raise InventoryError('path-changed')
+                    finally:
+                        os.close(fd)
+                except (OSError, InventoryError):
+                    diagnostics.append({'code': 'path-changed'})
+                    result['rows'].remove(parent)
+                    bindings.pop(parent['key'], None)
+                    continue
+                for row, child_binding, _ in children:
+                    row['parent_key'] = parent['key']
+                    result['rows'].append(row)
+                    bindings[row['key']] = child_binding
             counts = Counter(row['id'] for row in result['rows'])
             for row in result['rows']:
                 if counts[row['id']] > 1:

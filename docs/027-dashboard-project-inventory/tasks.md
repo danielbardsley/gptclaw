@@ -57,3 +57,11 @@ The approved initial DSH-001/002/003 scope is Delivered.
 Existing applications/data, private access and unrelated handlers remain intact.
 The three named synthetic runtimes are stopped; their source/data is retained. Logs/preview integrations await their separate prerequisites, and
 the owner deferred visual cleanup.
+
+## Monorepo extension (INV-006 / AC-006)
+
+- [x] T-007 Discover and validate bounded members with independent identities
+  and observations. Preserve control boundaries and test discovery failures.
+- [x] T-008 Show one entry per application, inspect members and verify keyboard
+  and mobile layouts with the pinned dashboard checks.
+- [ ] T-009 Record review, CI, private deployment and owner acceptance separately.

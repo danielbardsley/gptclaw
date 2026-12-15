@@ -127,11 +127,30 @@ Bind entries to the exact canonical root and validated ID. Use only non-secret l
 and canonical credential-free HTTPS GitHub URLs. Missing data shows “Not recorded”;
 invalid registries cannot replace project identity. Do not populate metadata by reading
 Git credential/configuration or broker secret stores. The registry is bounded to 256
-entries/128 KiB. The scan is bounded to 256 immediate directory candidates, 4096 entries,
+entries/128 KiB. The scan is bounded to 256 candidates across all levels, 4096 entries,
 10 seconds and a 1 MiB public response. Discovery does not execute repository code.
 Snapshots refresh at 30 seconds and become stale after 60 seconds without success.
 README/index labels in expanded project details check safe file presence only, not
 prose quality. The overview has no Docs column.
+
+### Monorepo inventory
+
+A validated top-level application can contain additional projects with their own
+`.gptclaw/project.yaml` directly below it or under `apps/`, `services/` or
+`packages/`. A workspace directory with its own manifest is itself a member.
+Discovery skips declared components, managed worktrees, hidden directories and
+common dependency/build directories. There is no unrestricted recursive search.
+
+One dashboard row shows each application. Expand it for each member's ID,
+relative path and separate observations. A ready API does not establish mobile
+readiness. The project count refers to top-level applications. The snapshot
+keeps individual rows joined by `parent_key`. Lifecycle controls target only
+the top-level manifest and its declared components. Duplicate IDs across any
+level suppress the conflicting bindings. A partial scan can retain stale rows.
+If the mobile policy check fails, the provider cannot attest the project against
+its recorded release. Review its protected SDK, advisory and toolchain inputs
+before using Metro. The dashboard withholds the session and Expo Go launch.
+A missing repository label requires an exact registry entry as described above.
 
 If inventory reports `version` diagnostics after adding a supported project type,
 compare the installed release's frozen provider with current reviewed schema support.

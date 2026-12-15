@@ -233,3 +233,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 [data-theme="dark"] .theme-toggle .sun { display: block; }
 [data-theme="dark"] .theme-toggle .moon { display: none; }
 @media (max-width: 768px) { .theme-toggle { width: 44px; height: 44px; } }
+
+.member-summary, .member-meta, .scope-note { font-size: 13px; overflow-wrap: anywhere; }
+.member-summary + .member-summary { margin-top: 10px; border-top: 1px solid var(--divider); padding-top: 10px; }
+.member-summary strong, .member-meta strong { display: block; margin-bottom: 5px; }
+.scope-note { margin: 0 0 12px; color: var(--secondary); }
+.member { margin-bottom: 16px; overflow-wrap: anywhere; }
+.member h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.member-meta { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 16px 32px; margin-top: 16px; }

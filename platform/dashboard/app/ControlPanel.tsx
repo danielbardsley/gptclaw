@@ -50,7 +50,7 @@ async function post(path:string,body:unknown):Promise<Record<string,unknown>> {
   if(!response.ok){if(data.error==='invalid-session')authentication=null;throw Error(data.error || 'control-unavailable');}
   return data;
 }
-export default function ControlPanel({raw,projectKey,projectId,name,status,serverTime,elapsed,forced}:{raw:unknown;projectKey:string;projectId:string;name:string;status?:ProjectStatus;serverTime?:number;elapsed:number;forced:boolean}) {
+export default function ControlPanel({raw,projectKey,projectId,name,status,serverTime,elapsed,forced,monorepo=false}:{monorepo?:boolean;raw:unknown;projectKey:string;projectId:string;name:string;status?:ProjectStatus;serverTime?:number;elapsed:number;forced:boolean}) {
   const controls=validControls(raw);
   const [intent,setIntent]=useState<Intent|null>(null);
   const [pending,setPending]=useState<string|null>(null);
@@ -59,6 +59,7 @@ export default function ControlPanel({raw,projectKey,projectId,name,status,serve
   const [error,setError]=useState('');
   const [localResults,setLocalResults]=useState<Operation[]>([]);
   const initiating=useRef<HTMLButtonElement|null>(null);
+  const scope = monorepo ? projectId : 'entire project';
   const confirmation=useRef<HTMLButtonElement|null>(null);
   const restoreFocus=useRef(false);
   const resultRegion=useRef<HTMLDivElement|null>(null);
@@ -137,19 +138,19 @@ export default function ControlPanel({raw,projectKey,projectId,name,status,serve
     const capability=caps?.actions.find(item=>item.action===action && item.component===component);
     const disabled=Boolean(general) || Boolean(intent) || !capability?.enabled;
     const text=component ? 'Restart '+component.toUpperCase() : label(action);
-    return <span className="control-action" key={action+(component || '')}><button className="lifecycle-action-button" type="button" disabled={disabled} aria-label={`${text}${component ? '' : ' entire project'} for ${name}`} aria-describedby={capability?.reason ? `reason-${projectKey}-${component || 'project'}-${action}` : `control-note-${projectKey}`} onClick={event=>void request(action,component,event)}><ActionIcon action={action}/><span>{text}</span></button>{capability?.reason ? <span className="control-reason" id={`reason-${projectKey}-${component || 'project'}-${action}`}>{reason(capability.reason)}</span> : null}</span>;
+    return <span className="control-action" key={action+(component || '')}><button className="lifecycle-action-button" type="button" disabled={disabled} aria-label={`${text}${component ? '' : ' '+scope} for ${name}`} aria-describedby={capability?.reason ? `reason-${projectKey}-${component || 'project'}-${action}` : `control-note-${projectKey}`} onClick={event=>void request(action,component,event)}><ActionIcon action={action}/><span>{text}</span></button>{capability?.reason ? <span className="control-reason" id={`reason-${projectKey}-${component || 'project'}-${action}`}>{reason(capability.reason)}</span> : null}</span>;
   };
   return <section className="lifecycle-panel" aria-label={`Lifecycle controls for ${name}`}>
-    <div className="lifecycle-toolbar"><h3>Lifecycle <span className="secondary">Entire project</span></h3><div className="project-actions">{actions.map(action=>button(action,null))}</div></div>
+    <div className="lifecycle-toolbar"><h3>Lifecycle <span className="secondary">{monorepo ? projectId : 'Entire project'}</span></h3><div className="project-actions">{actions.map(action=>button(action,null))}</div></div>
     <p className="control-note" id={`control-note-${projectKey}`}>{general || 'Project controls affect this project only. Service Restart affects the named component.'}</p>
-    {intent ? <div className="control-confirm" role="region" aria-label={`Confirm ${intent.action} for ${name}`}><div><strong>{label(intent.action)} {intent.component?.toUpperCase() || 'entire project'} for {name}?</strong><p>{intent.impact}</p></div><div className="confirm-actions"><button type="button" onClick={()=>{restoreFocus.current=true;setIntent(null);}}>Cancel</button><button type="button" className="confirm-operation" ref={confirmation} onClick={()=>void execute(intent)}>Confirm {intent.action}</button></div></div> : null}
+    {intent ? <div className="control-confirm" role="region" aria-label={`Confirm ${intent.action} for ${name}`}><div><strong>{label(intent.action)} {intent.component?.toUpperCase() || scope} for {name}?</strong><p>{intent.impact}</p></div><div className="confirm-actions"><button type="button" onClick={()=>{restoreFocus.current=true;setIntent(null);}}>Cancel</button><button type="button" className="confirm-operation" ref={confirmation} onClick={()=>void execute(intent)}>Confirm {intent.action}</button></div></div> : null}
     <div className="lifecycle-components" role="table" aria-label={`Service restart controls for ${name}`}><div className="lifecycle-component header" role="row"><span role="columnheader">Component</span><span role="columnheader">State</span><span role="columnheader">Uptime</span><span role="columnheader">Restarts</span><span role="columnheader">Actions</span></div>{componentNames.map(componentName=>{
       const component=status?.components[componentName];
       const componentState=component?.state || (componentName==='metro' ? native?.state : null);
       const componentFreshness=component ? statusFreshness(component,serverTime,elapsed,forced) : native?.freshness;
       return <div className="lifecycle-component" role="row" key={componentName}><strong role="rowheader">{componentName.toUpperCase()}</strong><span role="cell"><span className="mobile-label">State: </span>{componentState ? `${componentFreshness!=='current' ? 'Last known: ' : ''}${label(componentState)}` : 'See service observations'}</span><span role="cell"><span className="mobile-label">Uptime: </span>{duration(component?.uptime_seconds)}</span><span role="cell"><span className="mobile-label">Restarts: </span>{component?.restart_count ?? 'Unavailable'}</span><span role="cell">{button('restart',componentName)}</span></div>;
     })}</div>
-    <div className="control-result" ref={resultRegion} tabIndex={-1} role="status" aria-live="polite">{operation ? <p><strong>{label(operation.action)} {operation.component?.toUpperCase() || 'entire project'}: {label(operation.state)}</strong> · {operation.stage ? label(operation.stage) : 'Accepted'}<br/><span className="mono">Operation {operation.operation_id}</span>{operation.state==='succeeded' ? <><br/>Completed; health and links follow the latest service observations.</> : null}{operation.reason ? <><br/>{reason(operation.reason)}</> : null}</p> : null}{error ? <p>{error}</p> : null}</div>
-    <div className="control-recent"><strong>Recent</strong><span className="secondary">Results retained for seven days.</span>{recent.length ? <ul>{recent.map(item=><li key={item.operation_id}>{label(item.action)} {item.component?.toUpperCase() || 'entire project'} · {label(item.state)} · {new Date(item.updated_at*1000).toLocaleString()}{item.reason ? ' · '+reason(item.reason) : ''}</li>)}</ul> : <span>No recorded actions.</span>}</div>
+    <div className="control-result" ref={resultRegion} tabIndex={-1} role="status" aria-live="polite">{operation ? <p><strong>{label(operation.action)} {operation.component?.toUpperCase() || scope}: {label(operation.state)}</strong> · {operation.stage ? label(operation.stage) : 'Accepted'}<br/><span className="mono">Operation {operation.operation_id}</span>{operation.state==='succeeded' ? <><br/>Completed; health and links follow the latest service observations.</> : null}{operation.reason ? <><br/>{reason(operation.reason)}</> : null}</p> : null}{error ? <p>{error}</p> : null}</div>
+    <div className="control-recent"><strong>Recent</strong><span className="secondary">Results retained for seven days.</span>{recent.length ? <ul>{recent.map(item=><li key={item.operation_id}>{label(item.action)} {item.component?.toUpperCase() || scope} · {label(item.state)} · {new Date(item.updated_at*1000).toLocaleString()}{item.reason ? ' · '+reason(item.reason) : ''}</li>)}</ul> : <span>No recorded actions.</span>}</div>
   </section>;
 }

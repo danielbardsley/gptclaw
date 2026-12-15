@@ -151,3 +151,15 @@ fields never project. The collector reads a version-1 fixed `/v1/snapshot` respo
 over its socket, with an independent health read. HTTP and browser reads never
 trigger a scan or installation. Socket inode receipts/locks exist only for owned
 service lifecycle; observation snapshots/history remain bounded memory.
+
+## Monorepo inventory (INV-006)
+
+Keep the flat snapshot and independent status bindings. Add an optional
+`parent_key` to member rows, using the pinned root identity. Validate only
+declared projects at the two supported depths using owned directory descriptors.
+Budget the entire scan together. Detect ID conflicts across roots and members
+before binding controls exclusively to top-level projects. Group by opaque keys
+in the browser. Keep stale and unavailable member observations explicit and
+never infer mobile readiness from the backend. No manifest or metadata migration.
+Use the existing pinned frontend, isolated inventory fixtures, collector and
+controller suites, browser checks and the private dashboard rollback procedure.

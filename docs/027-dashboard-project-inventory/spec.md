@@ -131,3 +131,19 @@ DSH-001, DSH-002 and DSH-003. Finish once all acceptance criteria have been met.
 This approves the specified scope and defaults and authorizes implementation and
 necessary reversible private runtime verification. Existing operator, review/merge,
 public-exposure and production gates remain in force. Actual local/CI/private/owner evidence is recorded in [acceptance.md](acceptance.md); implementation merged in PR #69; acceptance passed.
+
+## Monorepo extension, December 15, 2026
+
+The project owner requested monorepo support. The original acceptance above
+covers the first release. This extension supersedes the immediate-only limit
+for validated project roots.
+
+- **INV-006** Show a managed root and its separately declared children as one
+  application. Include direct children and projects under apps, services and
+  packages. Preserve independent identities, metadata and status. Keep declared
+  components in their own group. Exclude hidden trees, dependencies, build output
+  and managed worktrees. Retain existing scan, output and safety limits.
+- **AC-006** A backend and nested mobile client share one overview entry. The
+  expanded view distinguishes API and database health from Metro status. Nested
+  members receive no lifecycle controls. Verify invalid children, conflicting
+  IDs, replacements, scan limits, standalone projects and keyboard disclosure.

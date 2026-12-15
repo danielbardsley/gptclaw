@@ -134,3 +134,19 @@ URL, with all 16 inventory/status rows current after fixture cleanup (10 ready,
 sources and persistent data are retained. Existing applications/data and handlers
 are intact. No Terraform apply or public exposure was performed. Style/format
 cleanup and separately gated live logs/preview integrations remain deferred.
+
+## AC-006 monorepo extension, December 15, 2026
+
+The project owner authorized the implementation, merge and private dashboard
+and router update after dashboard checks. The original release remains the
+rollback target. The application manifests and runtime data need no migration.
+
+The isolated manifest environment passed the ten dashboard suites for inventory,
+collector, controls, Metro, Go, links, status, reads, observation and installation
+(113 tests). The pinned Podman dashboard harness passed the frontend tests,
+typecheck, build, socket and browser checks. A synthetic backend and bound
+mobile client occupied one overview row. Keyboard expansion exposed independent
+API, database and Metro observations at desktop and narrow widths. A scoped
+read-only host scan found the nested mobile manifest with no diagnostics.
+The follow-up control wording, final CI, release identity, live checks and
+owner acceptance are tracked separately in the implementation PR.
