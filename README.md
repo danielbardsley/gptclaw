@@ -96,6 +96,7 @@ For the purpose of each directory and its main subdirectories, see the
 | Create, start, stop and inspect private apps | [Manage private apps](runbooks/manage-private-apps.md) |
 | Manage standalone APIs and multi-service groups | [Python APIs](runbooks/manage-python-apis.md) · [TypeScript APIs](runbooks/manage-typescript-apis.md) · [Groups](runbooks/manage-multi-service-projects.md) |
 | Author mobile applications and bind private backends | [Expo](runbooks/manage-expo-projects.md) · [Metro](runbooks/manage-metro.md) · [Mobile backends](runbooks/manage-mobile-backends.md) |
+| Build and test Android from forge-dev | [Development builds](runbooks/manage-development-builds.md) · [Private SSH and ADB](runbooks/android-emulator-runner.md#connect-and-verify) |
 | Operate development PostgreSQL | [Development databases](runbooks/manage-development-databases.md) |
 | Prepare, activate or roll back the private dashboard | [Dashboard](runbooks/manage-dashboard.md) |
 | Configure automatic Tailscale enrollment | [Manage workload identity federation](runbooks/manage-tailscale-federation.md) |

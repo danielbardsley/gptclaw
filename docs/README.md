@@ -347,7 +347,9 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
 - **051 — Dedicated Android emulator runner, implementation authorized:**
   [Specification](051-android-emulator-runner/spec.md) ·
   [Design](051-android-emulator-runner/technical-design.md) ·
-  [Tasks](051-android-emulator-runner/tasks.md)
+  [Tasks](051-android-emulator-runner/tasks.md) ·
+  [Connect from forge-dev](../runbooks/android-emulator-runner.md#connect-and-verify)
+
 ## Project delivery
 
 - **052 — Project skills and working application journeys (AGT-011), implementation in review:**
