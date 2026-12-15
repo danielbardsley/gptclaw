@@ -190,8 +190,9 @@ capabilities; those are not prerequisites for creating the first applications.
 
 The project owner selected mobile delivery planning on October 13. Follow the
 [mobile sequence](sequence-mobile.md) to reuse the delivered backend/platform
-while extending native contracts. MOB-001 is now selected for
-[SPEC-031](../031-expo-project-creation/spec.md); other entries retain their own status. Sequencing does not authorize implementation,
+while extending native contracts. Android creation, private Metro/Go and the Python backend slice are delivered.
+The [Fieldnotes pilot](../049-android-installable-builds/spec.md) covers
+Android development and standalone preview builds (MOB-004 with required MOB-005/006 slices). Sequencing does not authorize implementation,
 account changes or publication.
 
 | ID | Feature | Priority | Status | Intended outcome |
@@ -205,7 +206,7 @@ account changes or publication.
 | MOB-007 | EAS Update policy | 5 | Candidate | Define channels, runtime compatibility, rollout, rollback, and owner approval for updates. |
 | MOB-008 | Universal web preview | 4 | Candidate | Export or serve the Expo web target through the same private preview model when appropriate. |
 | MOB-009 | Device and release dashboard state | 5 | Candidate | Show distinct Metro/backend/build states, safe launch/install links, freshness, channels and native release versions through reviewed adapters; do not infer a device is online or model installed apps as HTTP containers. |
-| MOB-010 | Mobile backend integration | 4 | Delivered | [SPEC-036](../036-mobile-python-backend/spec.md) delivers the selected Android-first Python/FastAPI + PostgreSQL notes integration, merged in [PR #83](https://github.com/danielbardsley/gptclaw/pull/83). Automated/host migration, persistence, rollback and quality evidence plus owner-reported native CRUD/offline/accessibility passes are recorded. The project owner accepted and closed this slice October 21 with explicit remaining manual-evidence waivers in [the closeout](../036-mobile-python-backend/closeout-2026-10-21.md), carried by [PR #91](https://github.com/danielbardsley/gptclaw/pull/91). Trial runtimes are stopped and source/data retained; exact private-listener removal remains an operator follow-up. Broader integration, iOS and signed builds remain separately scoped. |
+| MOB-010 | Mobile backend integration | 4 | Delivered | [SPEC-036](../036-mobile-python-backend/spec.md) delivers the selected Android-first Python/FastAPI + PostgreSQL notes integration, merged in [PR #83](https://github.com/danielbardsley/gptclaw/pull/83). Automated/host migration, persistence, rollback and quality evidence plus owner-reported native CRUD/offline/accessibility passes are recorded. The project owner accepted and closed this slice October 21 with explicit remaining manual-evidence waivers in [the closeout](../036-mobile-python-backend/closeout-2026-10-21.md), carried by [PR #91](https://github.com/danielbardsley/gptclaw/pull/91). Trial runtimes are stopped and source/data retained; owner-supplied final Serve evidence confirms temporary-listener removal and preserved HTTPS routes. Broader integration, iOS and signed builds remain separately scoped. |
 | MOB-011 | Native application acceptance tests | 4 | Candidate | Pinned native component and device/end-to-end checks for iOS/Android, API CRUD/persistence, app relaunch, offline/reconnect, accessibility and build/update compatibility; record physical-device acceptance separately from web tests. |
 
 ## 12. Secrets, data, and security
@@ -283,42 +284,33 @@ account changes or publication.
 
 ## 17. Suggested specification sequence
 
-**Current owner selection (confirmed October 9, 2026, America/New_York):**
-Create, run, open and iterate on one private application, then run a second
-application independently on the same EC2 host. A second EC2 instance is not
-part of this milestone. PRJ-001's manifest is Delivered; rootless tooling and
-the host profile are Deployed, with remaining acceptance tracked separately.
-Independent SSM recovery and a small container smoke test have passed.
+**Android delivery**
 
-[SPEC-018](../018-first-private-application/spec.md) planning merged in PR #38;
-Daniel then authorized implementation. Its initial PRJ-002/TPL-001/RUN-001–005/
-NET-101–103 slices are merged in [PR #40](https://github.com/danielbardsley/gptclaw/pull/40).
-Both desktop pages/counters, automatic source updates and first-app source-retaining
-stop/start are confirmed. The provider 1.0.1 port-reuse repair and final live evidence
-merged in [PR #43](https://github.com/danielbardsley/gptclaw/pull/43); its three CI
-workflows passed. This initial private-app slice is Delivered; broader features
-remain scoped by their own specifications.
-The earlier SPEC-017 acceptance-only draft was closed unmerged; the existing
-host acceptance records remain authoritative and their unrun checks stay pending.
+[Fieldnotes build and preview evidence](../049-android-installable-builds/acceptance.md) records the October application pilot and its waivers.
+[Platform development builds](../049-mobile-development-builds/spec.md)
+track the reusable MOB-004 workflow merged in PR #99. Its acceptance remains separate.
+The pilot does not authorize further uploads, distribution or production operations.
 
-Recommended sequence, subject to owner scope review:
+The original SPEC-018 private-app milestone is delivered. Repository automation,
+Python/PostgreSQL, templates and dashboard controls now have delivered slices;
+Android M1 is owner-accepted under [SPEC-036 closeout](../036-mobile-python-backend/closeout-2026-10-21.md),
+including explicit manual-evidence waivers. Do not reopen those tasks or claim
+waived checks ran. QLT-001–010 implementation merged in PR #95 and task records
+closed through PR #96; remaining rollout/adoption/acceptance evidence stays in
+SPEC-039–048. TPL-005 is delivered through SPEC-038. These are reusable foundations,
+not new prerequisites to implement again.
 
-1. **Build the first real application:** use the accepted single-web CLI/template
-   workflow on this host. Two-app operation, automatic source updates and scoped
-   stop/start/source retention are proven; keep measuring actual app feedback
-   times as project size grows. No new dashboard or host tool installation is a
-   prerequisite.
-2. **Make real project delivery routine:** add PRJ-004/005's scoped repository
-   creation/credentials when manual setup becomes the next bottleneck; extend
-   QLT-001/002/004/009 for standard checks, PR CI and generated-template regression
-   tests. Reuse existing branch/guidance conventions before building a larger
-   orchestration system. Fit broad manifest commands through reviewed schema work.
-3. **Add data and secrets when the first real app needs them:** scope SEC-001,
-   RUN-011/012, backups and migration checks together. Until then, manifest v1
-   supports ephemeral application data; source retention is a different promise.
-4. **Expand only against demonstrated demand:** API/Python/Expo templates,
-   dashboards, capacity/cache automation, public previews, Slack and production
-   pipelines follow their own reviewed scopes.
+Recommended sequence:
+
+1. **Installable Android apps:** verify platform acceptance against the selected project and
+   record real installation/recovery evidence. No new AWS infrastructure is needed.
+2. **Controlled updates and release visibility when needed:** select MOB-007 and
+   useful MOB-009 slices after binary/runtime identities are proven. Full dashboard
+   build controls and general secret/job managers are not installation prerequisites.
+3. **Product production delivery:** once audience and availability needs are known,
+   select PRD-001 and the required isolated AWS API/database, authentication, secrets,
+   recovery and promotion slices; authorize store testing/submission separately.
+   Private app installs do not establish production readiness.
 
 Keep operational obligations visible alongside app work: resolve the five host
 source-channel exceptions before November 1, record overdue backup retention
