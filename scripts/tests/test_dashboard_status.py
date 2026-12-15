@@ -40,6 +40,22 @@ class StatusTests(unittest.TestCase):
         self.store.update('key',self.binding,value or self.result())
         return self.store.snapshot('key',self.binding)
 
+    def test_mobile_policy_refusal_withholds_session_and_launch(self):
+        from unittest.mock import patch
+        import dashboard_observation as observation
+        import private_apps as app
+        binding = {'id':'child', 'root':'synthetic', 'components':[], 'native_session':1, 'expo_go':1}
+        with patch.object(observation, 'project', side_effect=app.AppError('mobile-policy')):
+            result = observation.job(binding)
+            self.assertEqual(result, {'error':'mobile-policy'})
+            self.assertEqual(observation.job({'root':'other'}), {'error':'observation-unavailable'})
+        self.store.update('child',binding,result)
+        value = self.store.snapshot('child',binding)
+        self.assertEqual(value['reason'],'mobile-policy')
+        self.assertEqual(value['freshness'],'unavailable')
+        self.assertIsNone(value['metro'])
+        self.assertIsNone(value['expo_go'])
+
     def test_initial_observation_same_polls_change_gap_and_collector_restart(self):
         current=self.update()
         self.assertEqual(current['last_observed_change']['kind'],'first-observed')

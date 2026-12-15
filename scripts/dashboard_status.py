@@ -11,7 +11,7 @@ STATES={'paused','ready','stopped','starting','failed','degraded','unknown'}
 PROVIDER_STATES={'paused','ready','stopped','preparing','starting','failed','degraded','unhealthy',
                  'unpublished','recovery-required','uninitialized','never-started','resource-unavailable','unknown'}
 REASONS={'observation-unavailable','observation-timeout','observation-invalid','ownership-conflict',
-         'observation-inconsistent','clock-anomaly','unsupported','inventory-stale','capacity-limited'}
+         'observation-inconsistent','clock-anomaly','unsupported','inventory-stale','capacity-limited','mobile-policy'}
 METRIC_REASONS={'not-applicable','unavailable','unsupported','clock-anomaly'}
 COMPONENTS={'web','api','db'}
 
@@ -104,6 +104,9 @@ class StatusStore:
                     or result['observed_at']>now+1):
                 reason=result.get('error') if isinstance(result,dict) else None
                 reason=reason if isinstance(reason,str) and reason in REASONS else 'observation-invalid'
+                if reason == 'mobile-policy':
+                    previous.pop('metro', None)
+                    previous.pop('expo_go', None)
                 previous['overall']=self._failure(previous['overall'],reason)
                 previous['components']={name:self._failure(previous['components'].get(name),reason)
                                         for name in binding['components']}

@@ -7,6 +7,7 @@ type Props = { status?:ProjectStatus; project:string; version:number; serverTime
 export function MetroSummary({status,project,version,serverTime,elapsed,forced}:Props) {
   if (![6,9,11,12].includes(version)) return <span className="secondary">Native source · Metro not enabled</span>;
   const view=status ? metroView(status,project,serverTime,elapsed,forced) : null;
+  if (status?.reason === 'mobile-policy') return <span className="row-warning">Metro unavailable · mobile policy check failed</span>;
   if (!view) return <span className="secondary">Metro observation unavailable</span>;
   return <div className="service-summary"><span className="secondary">Metro: {label(view.state)}</span>
     <span className="secondary">{view.freshness === 'current' ? 'Current observation' : 'Last-known observation'}</span></div>;

@@ -147,6 +147,9 @@ readiness. The project count refers to top-level applications. The snapshot
 keeps individual rows joined by `parent_key`. Lifecycle controls target only
 the top-level manifest and its declared components. Duplicate IDs across any
 level suppress the conflicting bindings. A partial scan can retain stale rows.
+If the mobile policy check fails, the provider cannot attest the project against
+its recorded release. Review its protected SDK, advisory and toolchain inputs
+before using Metro. The dashboard withholds the session and Expo Go launch.
 A missing repository label requires an exact registry entry as described above.
 
 If inventory reports `version` diagnostics after adding a supported project type,

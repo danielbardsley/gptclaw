@@ -712,5 +712,9 @@ def route_descriptor(root, contract, result):
 
 def job(binding):
     try:return project(binding['root'],expected=binding)
+    except app.AppError as error:
+        if binding.get('native_session') == 1 and error.code == 'mobile-policy':
+            return {'error': 'mobile-policy'}
+        return {'error': 'observation-unavailable'}
     except Exception:
         return {'error':'observation-unavailable'}
