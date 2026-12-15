@@ -347,13 +347,27 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
 - **051 — Dedicated Android emulator runner, implementation authorized:**
   [Specification](051-android-emulator-runner/spec.md) ·
   [Design](051-android-emulator-runner/technical-design.md) ·
-  [Tasks](051-android-emulator-runner/tasks.md)
+  [Tasks](051-android-emulator-runner/tasks.md) ·
+  [Connect from forge-dev](../runbooks/android-emulator-runner.md#connect-and-verify)
+
 ## Project delivery
 
 - **052 — Project skills and working application journeys (AGT-011), implementation in review:**
   [Specification](052-project-journey-skills/spec.md) ·
   [Technical design](052-project-journey-skills/technical-design.md) ·
   [Tasks](052-project-journey-skills/tasks.md)
+
+## Android application evidence
+
+[Fieldnotes build and preview evidence](049-android-installable-builds/acceptance.md) covers the October pilot. Its [build plan](049-android-installable-builds/spec.md)
+shares the original 049 number with the separate platform development-build initiative.
+
+## Template maintenance
+
+- **051 — Template CI security repair, implementation in progress:**
+  [Specification](051-template-ci-security-repair/spec.md) ·
+  [Design](051-template-ci-security-repair/technical-design.md) ·
+  [Tasks](051-template-ci-security-repair/tasks.md)
 
 ## Current application milestone
 

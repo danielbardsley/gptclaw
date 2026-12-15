@@ -80,6 +80,19 @@ have not been demonstrated. T6 requires actual Dogstats interaction and private
 API/issuer observations; Android boot alone does not complete it. Physical GPS,
 battery and background qualification are not established by this emulator.
 
+## Project guidance extension — ER-07 / AC-06
+
+- [x] G1: Inspect branches and PRs; use merged #109/#111/#112 contract and retain
+  deployment/app/physical acceptance distinctions.
+- [x] G2: Add versioned portable runner guidance to both creation paths and mobile
+  applicability, preserving published application releases and existing projects.
+- [x] G3: Adapt Dogstats guidance in an isolated worktree; preserve existing
+  uncommitted UI work, provenance and app acceptance records.
+- [x] G4: Verify generated guide/provenance/links, provider parity and repository
+  checks; record results and publish separate reviewable PRs.
+
+Guidance verification and PR references: [acceptance evidence](project-guidance-acceptance.md).
+
 ## December 11 usage clarification
 
 The project owner reconfirmed development on forge-dev and native Android testing
@@ -110,7 +123,8 @@ application builds and device checks were not run for this documentation change.
   phase, retained instance identity, desktop recovery and verified host trust,
   fresh dedicated login before and after retirement, and final stop. See the
   [operator procedure](../../runbooks/android-emulator-runner.md#rotate-the-dedicated-key-on-the-retained-runner).
-  Pending live evidence. This does not complete T5 or T6.
+  Staging and the retirement plan passed. Retirement, both post-rotation
+  logins and the final protected stop remain open. T5 and T6 are separate.
 
 ## December 12, 2026 dispatch correction (T8 / AC-03)
 
@@ -125,5 +139,33 @@ and apply steps. Local reproduction with the original environment failed as
 observed. With the corrected environment all 35 mocked Terraform cases passed,
 including stopped-state rejection. The new test-step guard rejected each leaked
 input separately. Both protected steps retained the requested state and all
-three rotation choices in the local workflow check. T8 still needs a fresh
-manual plan on the corrected main revision and the remaining live evidence.
+three rotation choices in the local workflow check. At this point T8 needed a
+fresh plan on the corrected main revision and the remaining live evidence.
+
+## December 15, 2026 key rotation evidence (T8 / AC-03)
+
+[PR #123](https://github.com/danielbardsley/gptclaw/pull/123) introduced the
+account installer. [PR #126](https://github.com/danielbardsley/gptclaw/pull/126)
+isolated dispatch inputs from the tests. The protected runs below use
+[revision `177fd7d`](https://github.com/danielbardsley/gptclaw/commit/177fd7dfe15867d88c93b68413fca1bd9e1abc39)
+on `main` and retain `forge-android-01` (`i-0128be3340461d289`).
+
+| Phase | GitHub Actions | HCP Terraform | Result |
+|---|---|---|---|
+| Stage plan | [49133856814](https://github.com/danielbardsley/gptclaw/actions/runs/49133856814) | [Plan](https://app.terraform.io/app/Bardsley/gptclaw-dev-host/runs/run-wmSdpDcTprb4FXHJ) | Start the retained runner and update revision tags. |
+| Stage apply | [49605835269](https://github.com/danielbardsley/gptclaw/actions/runs/49605835269) | [Apply](https://app.terraform.io/app/Bardsley/gptclaw-dev-host/runs/run-h3qi4khQokR96YGt) | 16 in-place updates, no additions or destructions. |
+| Retirement plan | [49619736086](https://github.com/danielbardsley/gptclaw/actions/runs/49619736086) | [Plan](https://app.terraform.io/app/Bardsley/gptclaw-dev-host/runs/run-49ronYKYfqry7irr) | Only the rotation output changes from `stage` to `retire`. |
+
+The staging plan passed after HCP service resumed. An isolated Git worktree
+fixture failed before deployment during the first staging apply workflow. The
+single test passed locally. The unchanged retry passed the repository checks
+and all 35 Terraform tests. The apply matched the plan, including both artifact
+hashes.
+
+The operator verified the instance ID and Ed25519 host fingerprint over
+read-only SSM. The private SSH endpoint matched that fingerprint. On
+`forge-dev`, the dedicated key and saved trust are owned by `forge` with
+mode 0600 in `/home/forge/.ssh/forge-android-01/` (0700). The operator logged
+in with the desktop identity, verified both downloads and staged the new key.
+Two fresh strict SSH connections from `forge-dev` using only that key returned
+the expected host, account and instance ID. The four-hour stop timer was active.

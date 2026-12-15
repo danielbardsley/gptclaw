@@ -30,19 +30,19 @@ protected state plan/apply procedure below within the authorized test scope;
 require no replacement/destruction or unrelated changes. Do not use direct EC2
 start/stop, remove guards or repair the host to bypass a failure.
 
-The current DogStats scaffold is a source monorepo at `/srv/forge/projects/dogstats`
-with `api/` and `mobile/`. Its Expo Go starter supplies JS exports, not an APK.
-Managed backend binding currently requires separate canonical Git roots; the
-monorepo has no reviewed activation/binding or native APK build contract yet.
-Record these gaps before installation/journey claims, and continue independent
-source work. Do not copy an old local binding, credential or unrelated APK to
-make the new scaffold appear configured.
+For DogStats, start in `/srv/forge/projects/dogstats` on forge-dev. Follow
+`docs/development.md` for the project-local SDK and build requirements and
+`docs/android-testing.md` for inspection, installation and device evidence.
+Only a successful `python3 checks/android_preview.py assemble` reports the
+development APK path and SHA256. Use that exact candidate after checking its
+package, version, signing identity and ABI. The `prepare` and `bundle` steps
+alone do not produce an APK.
 
-The local SSH key, host trust, platform-tools and APK paths from earlier DogStats
-work are historical references. Confirm their existence and ownership without
-reading key contents; the new scaffold does not recreate them. Missing access or
-a host-key mismatch needs the reviewed operator path, not key regeneration,
-`StrictHostKeyChecking=no`, public ingress or a replacement emulator.
+Use [the dedicated SSH identity and loopback tunnel](#connect-and-verify)
+for normal sessions. The key and saved host trust live under
+`/home/forge/.ssh/forge-android-01/`, independent of project recreation.
+Check local SDK and platform-tools separately. For lost trust or a missing
+key, follow [operator recovery](#rotate-the-dedicated-key-on-the-retained-runner).
 
 Retain installed app data during upgrades. Exercise the selected approved product
 journey and reopen its saved result; do not assume the old walk/notes journey is
@@ -65,7 +65,8 @@ ingress or IAM expansion. Then dispatch **apply**,
 state **running**, confirmation **gptclaw-dev-host**, with existing environment
 approvals. Retain the revision and GitHub/HCP links. Never apply locally.
 
-For later start/stop use that same plan/apply path with **running** or **stopped**.
+For ordinary starts and stops, select **none** for key rotation on both the
+plan and the apply. Use **running** to start and **stopped** to finish.
 Default dispatch state is **stopped**, including unrelated future applies. A
 four-hour boot timer stops Android and shuts down the runner, allowing up to 90
 seconds for graceful exit. The encrypted disk survives stop/start; storage and
@@ -244,25 +245,56 @@ If bootstrap fails, use reviewed SSM/operator diagnosis; never open public ingre
 or grant forge sudo. The owner accepted Android SDK terms for this runner on
 October 30, 2026; bootstrap records `/home/forge/android/license-accepted`.
 
-From forge-dev, use the confirmed dedicated key and saved trust. Keep the
-verified name consistent with enrollment. Leave this tunnel running:
+On forge-dev, run these blocks in the same Bash terminal as `forge`. The
+dedicated identity and saved Ed25519 host trust live outside every checkout.
+Check metadata only. Never copy the desktop key or the runner key into a project.
 
-```sh
-ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
-  -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-  -o UserKnownHostsFile=/home/forge/.ssh/forge-android-01/known_hosts \
-  -i /home/forge/.ssh/forge-android-01/id_ed25519 \
+```bash
+access=/home/forge/.ssh/forge-android-01
+stat -c '%U %a %n' "$access" "$access/id_ed25519" "$access/known_hosts"
+ss -H -ltn 'sport = :15555'
+```
+
+Expect owner `forge`, directory mode 0700, both files mode 0600 and no listener
+on port 15555. If a listener exists, verify it belongs to this session before
+reusing it. Leave other sessions alone. For a new tunnel, verify the target first.
+
+```bash
+runner_ssh=(ssh -F /dev/null -o BatchMode=yes -o ConnectTimeout=10
+  -o IdentitiesOnly=yes -o IdentityAgent=none -i "$access/id_ed25519"
+  -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes
+  -o "UserKnownHostsFile=$access/known_hosts")
+"${runner_ssh[@]}" forge@forge-android-01 'hostname; id -un; cat /var/lib/cloud/data/instance-id'
+```
+
+Require `forge-android-01`, `forge` and the instance ID from the latest
+protected apply. Stop on missing files, failed authentication, a host key
+warning or an identity mismatch. Use the
+[reviewed recovery procedure](#rotate-the-dedicated-key-on-the-retained-runner)
+before retrying. Never bypass host verification or regenerate the key as a workaround.
+
+With the port free, start this loopback tunnel and leave it in the foreground.
+
+```bash
+"${runner_ssh[@]}" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
   -L 127.0.0.1:15555:127.0.0.1:5555 forge@forge-android-01
 ```
 
-Verify the existing pinned platform-tools executable on forge-dev, then use its
-`adb connect 127.0.0.1:15555`;
-always select serial `127.0.0.1:15555` for subsequent commands. Check `sys.boot_completed`
-equals **1**, inspect a launcher screenshot and exercise input. As forge on the
-runner, verify `/dev/kvm` is readable/writable, `emulator -accel-check` succeeds,
-`systemctl list-timers gptclaw-android-stop.timer` shows the stop timer, and `ss -ltn`
-shows only loopback emulator/ADB listeners. Confirm any authorization prompt
-belongs to this dedicated emulator; don't control an unrelated phone.
+In another forge-dev terminal, verify the approved pinned platform-tools
+executable is on PATH. Connect to this tunnel and check the exact serial.
+
+```sh
+timeout 15s adb connect 127.0.0.1:15555
+timeout 10s adb devices -l
+timeout 10s adb -s 127.0.0.1:15555 shell getprop sys.boot_completed
+```
+
+Require serial `127.0.0.1:15555` in state `device` and boot result `1`. Use
+`-s 127.0.0.1:15555` for every device operation. Stop on ambiguous, offline
+or unauthorized devices. Inspect a launcher screenshot and exercise input.
+As forge on the runner, verify that `/dev/kvm` is readable and writable,
+`emulator -accel-check` succeeds, `systemctl list-timers gptclaw-android-stop.timer`
+shows the stop timer and `ss -ltn` shows only loopback emulator/ADB listeners.
 
 For the earlier walk application only, the recorded target used private API/issuer
 ports 8443/8444 on the development host and the synthetic journey
@@ -272,8 +304,20 @@ private API binding first; do not inherit the old ports, APK or acceptance claim
 Do not capture credentials, inbox action links or real private locations.
 Emulated GPS does not establish physical-device recording/battery acceptance.
 
-Stop only this runner through Terraform when finished; close its SSH tunnel.
+Disconnect only the session-owned serial with
+`timeout 10s adb disconnect 127.0.0.1:15555`, then press Ctrl+C in the
+tunnel terminal. Once all sessions are finished,
+[stop the runner](#provision-and-startstop) and verify the protected apply.
 Preserve the disk on failure. Removal/replacement requires a reviewed change to
 its destruction guard. Keep the confirmed dedicated private key in its reviewed
 private storage; retiring the public key in source alone does not revoke an already provisioned
 authorized_keys entry. Source rollback likewise does not roll back disk data.
+
+## Guidance inherited by projects
+
+New planning and application projects receive the portable
+[Android testing guide](../templates/projects/engineering/android-emulator.md)
+through engineering bundle 1.2.0. Mobile standards link to it; it covers ordinary
+project testing, not provisioning or recovery. Existing projects need an explicit
+reviewed adoption. Allocate a shared-emulator slot and approved access per project;
+use only the dedicated host identity and verified trust approved for that session.

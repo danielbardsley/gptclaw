@@ -9,7 +9,7 @@ ENGINEERING = 'templates/projects/engineering/'
 SKILL = '.agents/skills/gptclaw-specification/'
 SKILL_FILES = {'SKILL.md', 'assets/spec.md', 'assets/technical-design.md',
                'assets/tasks.md', 'assets/acceptance.md'}
-ENGINEERING_FILES = {'README.md', 'python-standards.md', 'mobile-standards.md', 'quality.md', 'delivery.md'}
+ENGINEERING_FILES = {'README.md', 'python-standards.md', 'mobile-standards.md', 'quality.md', 'delivery.md', 'android-emulator.md'}
 RESOURCES = {**{ENGINEERING + name: 'docs/engineering/' + name for name in ENGINEERING_FILES},
              **{name: name for name in skills.inventory()},
              'scripts/project_skills.py': skills.HELPER}
