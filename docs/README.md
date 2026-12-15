@@ -362,6 +362,13 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
 [Fieldnotes build and preview evidence](049-android-installable-builds/acceptance.md) covers the October pilot. Its [build plan](049-android-installable-builds/spec.md)
 shares the original 049 number with the separate platform development-build initiative.
 
+## Template maintenance
+
+- **051 — Template CI security repair, implementation in progress:**
+  [Specification](051-template-ci-security-repair/spec.md) ·
+  [Design](051-template-ci-security-repair/technical-design.md) ·
+  [Tasks](051-template-ci-security-repair/tasks.md)
+
 ## Current application milestone
 
 [SPEC-018](018-first-private-application/acceptance.md) is merged in
