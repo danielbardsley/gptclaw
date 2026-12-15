@@ -75,3 +75,17 @@ release path. Review/merge and actual owner acceptance remain separate delivery 
 The project owner's separately requested dark mode and supplied v3 theme design
 are scoped in [dark-mode.md](dark-mode.md). That record tracks implementation and
 verification independently of the original presentation rollout/acceptance.
+
+## Inventory and docs follow-up — October 24
+
+The project owner requested removal of the overview Docs column and correction of
+the partial inventory warnings. Remove that column, retain README/index presence
+in expanded details and align the installed provider with current supported schemas.
+The warnings came from two schema-10 static projects observed by a pre-schema-10
+installed validator; diagnostics must remain visible for actual invalid projects.
+
+- [x] Remove the overview column and adjust expanded-row span.
+- [x] Add browser layout and schema-10 inventory regression coverage.
+- [x] Verify focused checks and private installed inventory; record release evidence
+  in [inventory correction](inventory-correction-2026-10-24.md). Broad-check
+  interruption is recorded separately from passing functional verification.
