@@ -5,7 +5,7 @@ const label = (text:string) => text.charAt(0).toUpperCase()+text.slice(1).replac
 const date = (stamp:number|null) => stamp === null ? 'Not observed' : new Date(stamp*1000).toLocaleString();
 type Props = { status?:ProjectStatus; project:string; version:number; serverTime?:number; elapsed:number; forced:boolean };
 export function MetroSummary({status,project,version,serverTime,elapsed,forced}:Props) {
-  if (version !== 6) return <span className="secondary">Native source · Metro not enabled</span>;
+  if (![6,9,11,12].includes(version)) return <span className="secondary">Native source · Metro not enabled</span>;
   const view=status ? metroView(status,project,serverTime,elapsed,forced) : null;
   if (!view) return <span className="secondary">Metro observation unavailable</span>;
   return <div className="service-summary"><span className="secondary">Metro: {label(view.state)}</span>
@@ -13,7 +13,7 @@ export function MetroSummary({status,project,version,serverTime,elapsed,forced}:
 }
 export default function MetroPanel({status,project,version,serverTime,elapsed,forced}:Props) {
   const view=status ? metroView(status,project,serverTime,elapsed,forced) : null;
-  if (version !== 6 || !view) return null;
+  if (![6,9,11,12].includes(version) || !view) return null;
   return <section className="component-region" aria-label="Metro session observations"><h3>Metro session observations</h3>
     <dl className="project-metadata">{Object.entries(view.observations).map(([name,observation]) =>
       <Fragment key={name}><dt>{name === 'route' ? 'Private route' : label(name)}</dt>

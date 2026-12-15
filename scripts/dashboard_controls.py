@@ -156,7 +156,11 @@ class Controller:
         scanner = Scanner(self.projects, registry=self.registry, capabilities=capabilities())
         snapshot = scanner.scan()
         require(snapshot['freshness'] == 'current' and snapshot['complete'], 'control-unavailable', 503)
-        return scanner.bindings, {row['key']: row for row in snapshot['rows'] if row['identity_state'] == 'valid'}
+        # Nested members are observations only. Never probe or offer lifecycle
+        # capabilities for a child, even when its manifest supports a runtime.
+        roots = {row['key']: row for row in snapshot['rows']
+                 if row['identity_state'] == 'valid' and 'parent_key' not in row}
+        return {key: binding for key, binding in scanner.bindings.items() if key in roots}, roots
 
     def target(self, key):
         require(isinstance(key, str) and HEX.fullmatch(key))

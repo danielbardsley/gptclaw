@@ -295,6 +295,33 @@ const { chromium } = require('playwright-core');
   await page.getByText('Native client acceptance',{exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Component observations',exact:true}).count(),0);
   assert.equal(await page.locator('a[href^="exp"],a[href^="exps"]').count(),0);
+  // One managed backend with a bound client has independent observations.
+  const client = layout.rows[0];
+  const backend = {...structuredClone(fixture.rows[0]), id:'sample-api', name:'Sample', location:'sample',
+    components:['api','db'], kind:'group', manifest_version:8, inventory_freshness:'current', identity_state:'valid'};
+  backend.status.components = {api:{...component},db:{...component}};
+  backend.links = [];
+  layout.rows = [backend, {...client, links:[], name:'Sample Mobile', parent_key:backend.key, location:'sample/mobile', manifest_version:9}];
+  await page.reload();
+  await page.getByText('Monorepo',{exact:true}).waitFor();
+  assert.equal(await page.locator('.project-row').count(),1);
+  assert.equal(await page.locator('.managed-tile strong').innerText(),'1');
+  await page.locator('.project-row').getByText('Metro: Route pending',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Service details for Sample',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  const member = page.getByRole('region',{name:'Sample Mobile',exact:true});
+  await page.getByRole('button',{name:'Restart sample-api for Sample',exact:true}).waitFor();
+  assert.equal(await page.getByText('Entire project',{exact:true}).count(),0);
+  await member.getByText(/mobile-source · sample\/mobile · v9/).waitFor();
+  await member.getByRole('region',{name:'Metro session observations'}).waitFor();
+  assert.equal(await member.locator('.lifecycle-panel').count(),0);
+  await page.getByRole('region',{name:'API service'}).waitFor();
+  await page.getByRole('region',{name:'DB service'}).waitFor();
+  await page.screenshot({path:'/checks/output/monorepo.png',fullPage:true});
+  await page.setViewportSize({width:390,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.setViewportSize({width:1440,height:900});
+  layout.rows = [client];
   layout.rows[0].status.metro.state='ready';layout.rows[0].status.metro.observations.route.state='verified';
   const goUri='exp://synthetic.tail123.ts.net:8443/_gptclaw/metro-session/'+'1'.repeat(32);
   layout.rows[0].status.expo_go={schema_version:1,adapter:'expo-go-v1',project:'mobile-source',platform:'android',

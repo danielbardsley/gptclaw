@@ -101,6 +101,79 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(result['rows'][-1]['components'], ['api','db','web'])
         self.assertNotIn('commands', json.dumps(result))
 
+    def test_monorepo_members_have_distinct_status_bindings_but_no_control_targets(self):
+        import dashboard_controls
+        import project_mobile as mobile
+        parent = self.project('suite', slug='suite-api')
+        client = parent/'mobile'
+        (client/'.gptclaw').mkdir(parents=True)
+        contract = mobile.contract('suite-mobile')
+        contract.update(schema_version=6, metro={'adapter':'metro-v1','mode':'expo-go','ttl_seconds':300})
+        (client/'app.json').write_text(json.dumps({'expo': {**mobile.identities('suite-mobile'), 'version':'1.0.0',
+            'platforms':['ios','android'], 'orientation':'portrait'}}))
+        (client/'.gptclaw/project.yaml').write_text(json.dumps(contract))
+        caps = {**CAPS, 'project_manifest_schemas':[1,6], 'metro_session_schemas':[1]}
+        scanner = inventory.Scanner(self.projects, capabilities=caps)
+        with patch.object(subprocess, 'Popen', side_effect=AssertionError('execution')):
+            result = scanner.scan()
+        self.assertTrue(result['complete'],result)
+        root, child = result['rows']
+        self.assertEqual(child['parent_key'],root['key'])
+        self.assertEqual(child['location'],'suite/mobile')
+        self.assertEqual(child['id'],'suite-mobile')
+        self.assertEqual(scanner.bindings[child['key']]['native_session'],1)
+        self.assertEqual(scanner.bindings[child['key']]['root'],str(client))
+        controller = dashboard_controls.Controller(self.projects,self.base/'controls','https://example.ts.net',enabled=True)
+        bindings, rows = controller.discover()
+        self.assertEqual(set(bindings),{root['key']})
+        self.assertEqual(set(rows),{root['key']})
+
+    def test_members_are_bounded_and_declared_components_are_never_members(self):
+        parent = self.project('suite',3)
+        for name in ('web','api'):
+            (parent/name/'.gptclaw').mkdir()
+            (parent/name/'.gptclaw/project.yaml').write_text('invalid')
+        for name in ['apps/client','packages/site','services/worker','node_modules/ignored',
+                     'dist/ignored','.private/ignored','unrelated/ignored','apps/deeper/ignored']:
+            self.project('suite/'+name,slug=name.split('/')[-1])
+        (parent/'symlink').symlink_to(parent/'apps/client',target_is_directory=True)
+        result = self.scan()
+        self.assertTrue(result['complete'], result)
+        self.assertEqual([row['id'] for row in result['rows']],['suite','client','site','worker'])
+        limited = self.scan(max_candidates=2)
+        self.assertTrue(limited['truncated'])
+        self.assertEqual(len(limited['rows']),2)
+        self.assertTrue(self.scan(max_entries=2)['truncated'])
+
+    def test_nested_invalid_and_duplicate_manifests_do_not_contaminate_other_rows(self):
+        self.project('suite')
+        self.project('suite/child',slug='same')
+        self.project('other',slug='same')
+        bad = self.project('suite/invalid',slug='bad')
+        (bad/'.gptclaw/project.yaml').write_text('synthetic-private-value')
+        scanner = inventory.Scanner(self.projects,capabilities=CAPS)
+        result = scanner.scan()
+        self.assertFalse(result['complete'])
+        self.assertNotIn('synthetic-private-value',json.dumps(result))
+        self.assertEqual([row['id'] for row in result['rows'] if row['identity_state']=='conflict'],['same','same'])
+        self.assertEqual([binding['id'] for binding in scanner.bindings.values()],['suite'])
+
+    def test_replaced_monorepo_is_not_bound_after_child_validation(self):
+        parent = self.project('suite')
+        client = self.project('suite/mobile',slug='client')
+        original = inventory.validate_project
+        def replace(path, **kwargs):
+            if path == client:
+                parent.rename(self.base/'retired')
+                self.project('suite',slug='replacement')
+            return original(path,**kwargs)
+        scanner = inventory.Scanner(self.projects,capabilities=CAPS)
+        with patch.object(inventory,'validate_project',side_effect=replace):
+            result = scanner.scan()
+        self.assertEqual(result['rows'],[])
+        self.assertEqual(scanner.bindings,{})
+        self.assertIn({'code':'path-changed'},result['diagnostics'])
+
     def test_static_projects_are_complete_without_starting_runtimes(self):
         import project_static as static
         for name in ('static-one', 'static-two'):
