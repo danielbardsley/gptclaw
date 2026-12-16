@@ -1,0 +1,448 @@
+"""SPEC-053 offline contracts. No cloud, Terraform or real credentials."""
+
+import copy
+import hashlib
+import io
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import android_start as start
+from lib import android_start_api as api
+from lib.android_start_plan import INSTANCE, POWER, RUNNER, Refusal, inspect_plan
+
+SHA = "a" * 40
+DEPLOYED = "b" * 40
+TARGET = "i-0123456789abcdef0"
+ACCOUNT = "123456789012"
+WS = "ws-example"
+RUN = "run-android"
+STATE = "sv-input"
+HOST = "aws_instance.dev_host"
+INVENTORY = {INSTANCE, POWER, HOST}
+RUNNER_OUTPUT = {"instance_id": TARGET, "requested_state": "stopped",
+                 "automatic_stop": "4 hours after boot", "tailscale_hostname": RUNNER}
+CANARY = "synthetic-private-marker"
+
+
+def change(old, new):
+    return {"actions": ["no-op" if old == new else "update"],
+            "before": old, "after": copy.deepcopy(new), "after_unknown": False}
+
+
+def resource(address, old, new):
+    kind, name = address.split(".")
+    return {"mode": "managed", "type": kind, "name": name, "address": address,
+            "provider_name": "registry.terraform.io/hashicorp/aws", "change": change(old, new)}
+
+
+def fixture(state="stopped", runner=RUNNER_OUTPUT):
+    instance = {"id": TARGET, "instance_state": state, "region": "us-east-1", "tags": {"Name": RUNNER},
+                "arn": f"arn:aws:ec2:us-east-1:{ACCOUNT}:instance/{TARGET}",
+                "root_block_device": [{"encrypted": True, "volume_id": "vol-11111111111111111"}],
+                "instance_initiated_shutdown_behavior": "stop"}
+    power = {"state": state, "id": TARGET, "instance_id": TARGET, "force": False, "region": "us-east-1"}
+    variables = {"android_runner_state": "running", "android_key_rotation": "none",
+                 "aws_account_id": ACCOUNT, "environment": "development",
+                 "deployment_revision": DEPLOYED, "aws_region": "us-east-1"}
+    return {
+        "terraform_version": start.VERSION, "format_version": "1.2", "complete": True,
+        "errored": False, "applyable": state == "stopped", "checks": [{"status": "pass"}],
+        "variables": {k: {"value": v} for k, v in variables.items()},
+        "resource_changes": [resource(INSTANCE, instance, instance),
+                             resource(POWER, power, dict(power, state="running")),
+                             resource(HOST, {"tags": {}}, {"tags": {}})],
+        "output_changes": {"android_runner": change(dict(runner), dict(runner, requested_state="running")),
+                           "deployment_revision": change(DEPLOYED, DEPLOYED),
+                           "android_key_rotation": change(None, None)},
+    }
+
+
+class WorkflowTests(unittest.TestCase):
+    @staticmethod
+    def workflow(name):
+        return yaml.safe_load((ROOT / ".github/workflows" / (name + ".yml")).read_text())
+
+    def test_only_dedicated_manual_start_bypasses_tests(self):
+        fast = self.workflow("android-runner-start")
+        trigger = fast[True]  # YAML 1.1 parses "on" as True.
+        self.assertEqual(set(trigger), {"workflow_dispatch"})
+        inputs = trigger["workflow_dispatch"]["inputs"]
+        self.assertEqual(set(inputs), {"operation", "confirmation", "plan_run_id"})
+        self.assertEqual(inputs["operation"]["options"], ["plan", "apply"])
+        self.assertEqual(inputs["operation"]["default"], "plan")
+        self.assertEqual(set(fast["jobs"]), {"plan", "apply"})
+        for mode, job in fast["jobs"].items():
+            self.assertNotIn("needs", job)
+            self.assertEqual(job["environment"], "development")
+            self.assertEqual(job["if"], "github.event_name == 'workflow_dispatch' && "
+                             f"github.ref == 'refs/heads/main' && inputs.operation == '{mode}'")
+            self.assertEqual([s["run"] for s in job["steps"] if "run" in s],
+                             [f"python3 -B scripts/android_start.py preflight-{mode}",
+                              f"python3 -B scripts/android_start.py {mode}"])
+            secret_steps = [s for s in job["steps"] if "secrets." in str(s)]
+            self.assertEqual(len(secret_steps), 1)
+            self.assertEqual(secret_steps[0]["env"]["HCP_TOKEN"],
+                             "${{ secrets.TF_API_TOKEN_" + mode.upper() + " }}")
+            for step in job["steps"]:
+                if "uses" in step:
+                    self.assertRegex(step["uses"], r"^(actions/(checkout|upload-artifact)|hashicorp/setup-terraform)@[0-9a-f]{40}$")
+        self.assertEqual(fast["jobs"]["plan"]["steps"][-1]["with"]["path"],
+                         "${{ runner.temp }}/android-start.json")
+        self.assertEqual(fast["jobs"]["plan"]["steps"][2]["with"]["terraform_version"], start.VERSION)
+
+    def test_other_operations_always_require_successful_quality(self):
+        fast = self.workflow("android-runner-start")
+        dev = self.workflow("terraform-dev-host")
+        federation = self.workflow("terraform-tailscale-federation")
+        for workflow in (dev, federation):
+            jobs = workflow["jobs"]
+            quality = jobs["quality"]
+            self.assertNotIn("if", quality)
+            self.assertNotIn("secrets.", str(quality))
+            self.assertNotIn("continue-on-error", str(quality))
+            self.assertIn("./scripts/check-repository.sh", str(quality))
+            self.assertIn("terraform test", str(quality))
+            for mode in ("plan", "apply"):
+                job = jobs[mode]
+                # Without an explicit status function GitHub requires success()
+                # of every need for all inputs, even running/none.
+                self.assertEqual(job["needs"], "quality")
+                self.assertEqual(job["if"], f"github.event_name == 'workflow_dispatch' && inputs.operation == '{mode}'")
+                self.assertEqual(job["environment"], "development" if workflow is dev else "federation-bootstrap")
+        for workflow in (fast, dev):
+            self.assertNotIn("concurrency", workflow)
+            for op in ("plan", "apply"):
+                self.assertEqual(workflow["jobs"][op]["concurrency"],
+                                 {"group": "terraform-gptclaw-dev-host",
+                                  "cancel-in-progress": False, "queue": "max"})
+        self.assertNotIn("concurrency", dev["jobs"]["quality"])
+        self.assertNotIn("TF_VAR_android_runner_state", dev["env"])
+        self.assertNotIn("TF_VAR_android_key_rotation", dev["env"])
+        self.assertEqual(dev[True]["workflow_dispatch"]["inputs"]["android_runner_state"]["default"], "stopped")
+        for event in ("pull_request", "push"):
+            self.assertIn(api.WORKFLOW, dev[True][event]["paths"])
+        for mode in ("plan", "apply"):
+            steps = dev["jobs"][mode]["steps"]
+            self.assertIn(f"guard-ordinary-{mode}", steps[-2]["run"])
+            self.assertIn(f"terraform {mode} ", steps[-1]["run"])
+
+
+class ScopeTests(unittest.TestCase):
+    @staticmethod
+    def inspect(plan, runner=RUNNER_OUTPUT):
+        return inspect_plan(plan, DEPLOYED, runner, INVENTORY, start.VERSION)
+
+    def test_start_and_timer_stop_with_stale_output(self):
+        self.assertTrue(self.inspect(fixture()))
+        runner = dict(RUNNER_OUTPUT, requested_state="running")
+        plan = fixture(runner=runner)
+        old = plan["resource_changes"][0]["change"]["before"]
+        plan["resource_drift"] = [resource(INSTANCE, dict(old, public_ip="192.0.2.1",
+                                              instance_state="running"), old)]
+        self.assertTrue(self.inspect(plan, runner))
+        self.assertIsNone(self.inspect(fixture("running", runner), runner))
+
+    def test_refuse_mixed_destructive_ambiguous_or_wrong_target(self):
+        for mutation in (
+            lambda p, i, s, h: p.update(complete=False),
+            lambda p, i, s, h: p.update(errored=True),
+            lambda p, i, s, h: p.update(checks=[{"status": "unknown"}]),
+            lambda p, i, s, h: p.update(action_invocations=[{}]),
+            lambda p, i, s, h: p.update(deferred_changes=[{}]),
+            lambda p, i, s, h: p.update(resource_drift=[resource(HOST, {}, {"tags": {}})]),
+            lambda p, i, s, h: p["variables"]["android_key_rotation"].update(value="stage"),
+            lambda p, i, s, h: p["variables"]["android_runner_state"].update(value="stopped"),
+            lambda p, i, s, h: p["resource_changes"].pop(),
+            lambda p, i, s, h: p["resource_changes"].append(copy.deepcopy(p["resource_changes"][1])),
+            lambda p, i, s, h: p["resource_changes"][1].update(previous_address="old"),
+            lambda p, i, s, h: p["output_changes"].update(extra=change(1, 2)),
+            lambda p, i, s, h: p["output_changes"]["android_runner"]["after"].update(instance_id="i-other"),
+            lambda p, i, s, h: i.update(actions=["delete", "create"]),
+            lambda p, i, s, h: i["after"]["root_block_device"][0].update(volume_id="vol-other"),
+            lambda p, i, s, h: i["before"]["root_block_device"][0].update(encrypted=False),
+            lambda p, i, s, h: i["after"].update(instance_state="pending"),
+            lambda p, i, s, h: s.update(after_unknown={"state": True}),
+            lambda p, i, s, h: s.update(importing={"id": TARGET}),
+            lambda p, i, s, h: s["after"].update(instance_id="i-other"),
+            lambda p, i, s, h: s["after"].update(state="stopped"),
+            lambda p, i, s, h: s["after"].update(force=True),
+            lambda p, i, s, h: h.update(actions=["delete"]),
+            lambda p, i, s, h: h.update(actions=["update"], after={"tags": {"DeploymentRevision": SHA}}),
+        ):
+            with self.subTest(line=mutation.__code__.co_firstlineno):
+                plan = fixture()
+                mutation(plan, *(entry["change"] for entry in plan["resource_changes"]))
+                with self.assertRaises(Refusal):
+                    self.inspect(plan)
+
+    def test_explicit_region_and_unchanged_disk_are_required(self):
+        for position, attribute, value in ((0, "region", "us-west-2"), (1, "region", "us-east-2"),
+                                           (0, "id", "i-00000000000000000")):
+            plan = fixture()
+            change = plan["resource_changes"][position]["change"]
+            for side in ("before", "after"):
+                change[side][attribute] = value
+            with self.assertRaises(Refusal):
+                self.inspect(plan)
+        plan = fixture()
+        before = copy.deepcopy(plan["resource_changes"][0]["change"]["before"])
+        before["root_block_device"][0]["volume_id"] = "vol-22222222222222222"
+        plan["resource_drift"] = [resource(INSTANCE, before, plan["resource_changes"][0]["change"]["before"])]
+        with self.assertRaises(Refusal):
+            self.inspect(plan)
+
+    def test_changed_tree_and_dirty_checkout_are_blocked(self):
+        for values in (["", "one", "two"], ["", "one", "one", "?? unexpected"]):
+            with patch.object(start, "git", side_effect=values), self.assertRaises(Refusal):
+                start.source_inventory(SHA, DEPLOYED)
+        with patch.object(start, "git", side_effect=["", "one", "one", ""]):
+            self.assertTrue(INVENTORY <= start.source_inventory(SHA, DEPLOYED))
+
+
+def rel(id_):
+    return {"data": {"id": id_}}
+
+
+def stamp(offset=0):
+    return datetime.fromtimestamp(time.time() + offset, timezone.utc).isoformat()
+
+
+class DispatchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.folder = Path(tmp)
+        self.enterContext(patch.dict(os.environ, {
+            "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": api.REPO,
+            "GITHUB_WORKFLOW_REF": f"{api.REPO}/{api.WORKFLOW}@refs/heads/main",
+            "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": SHA, "GITHUB_RUN_ATTEMPT": "1",
+            "START_OPERATION": "plan", "PLAN_RUN_ID": "", "APPLY_CONFIRMATION": "",
+            "TF_WORKSPACE": api.WORKSPACE, "TF_CLOUD_ORGANIZATION": "example",
+            "GITHUB_RUN_ID": "12", "RUNNER_TEMP": tmp, "GITHUB_ACTOR": "operator",
+            "GITHUB_OUTPUT": tmp + "/outputs", "GITHUB_STEP_SUMMARY": tmp + "/summary",
+            "GH_TOKEN": CANARY, "HCP_TOKEN": CANARY, "PATH": "/usr/bin",
+        }, clear=True))
+        self.enterContext(patch.object(start, "git", return_value=SHA))
+        self.enterContext(patch.object(start, "source_inventory", return_value=INVENTORY))
+        self.enterContext(patch.object(start.subprocess, "run", side_effect=self.terraform))
+        self.http = self.enterContext(patch.object(api, "request", side_effect=self.request))
+        self.plan = fixture()
+        self.head = SHA
+        self.runner = dict(RUNNER_OUTPUT)
+        self.version = STATE
+        self.deploy_time = stamp(-300)
+        self.submissions = []
+        self.active = []
+        self.receipt_override = {}
+        self.extra_plans = []
+        self.status = "planned_and_saved"
+        self.gh_plan = {"id": 12, "event": "workflow_dispatch", "run_number": 7,
+                        "status": "completed", "conclusion": "success", "run_attempt": 1,
+                        "repository": {"full_name": api.REPO}, "head_repository": {"full_name": api.REPO},
+                        "head_branch": "main", "head_sha": SHA, "path": api.WORKFLOW,
+                        "display_title": "Android start / plan", "created_at": stamp(-5),
+                        "updated_at": stamp(5)}
+
+    def terraform(self, args, **kwargs):
+        self.assertEqual(args[0], "terraform")
+        self.assertNotIn("GH_TOKEN", kwargs["env"])
+        if args[1] == "plan":
+            self.assertEqual(args[2], "-input=false")
+            self.assertEqual(len(args), 4)
+            self.assertEqual(kwargs["env"]["TF_VAR_android_runner_state"], "running")
+            self.assertEqual(kwargs["env"]["TF_VAR_android_key_rotation"], "none")
+            self.assertEqual(kwargs["env"]["TF_VAR_deployment_revision"], DEPLOYED)
+            Path(args[3].removeprefix("-out=")).write_text(json.dumps(
+                {"run_id": RUN, "hostname": "app.terraform.io", "remote_plan_format": 1}))
+        else:
+            self.assertIn(args[1], ("init", "show"))
+            self.assertNotIn("TF_VAR_android_runner_state", kwargs["env"])
+        return start.subprocess.CompletedProcess(args, 0, stdout=json.dumps(self.plan).encode())
+
+    def request(self, url, token, *, confirm=False, **kwargs):
+        if confirm:
+            self.submissions.append(url)
+            self.status = "applied"
+            self.version = "sv-result"
+            self.runner["requested_state"] = "running"
+            raise TimeoutError(CANARY)  # Response lost after server accepted the POST.
+        if url.endswith("/zip"):
+            return self.archive
+        return json.dumps(self.reply(url)).encode()
+
+    def reply(self, url):
+        page = {"meta": {"pagination": {"next-page": None}}}
+        if url.endswith("git/ref/heads/main"):
+            return {"object": {"sha": self.head}}
+        if "actions/workflows/" in url:
+            return {"workflow_runs": [self.gh_plan, *self.extra_plans]}
+        if url.endswith("actions/runs/12/artifacts"):
+            receipt = json.loads((self.folder / api.RECEIPT).read_text())
+            receipt.update(self.receipt_override)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as archive:
+                archive.writestr(api.RECEIPT, json.dumps(receipt))
+            self.archive = buf.getvalue()
+            return {"total_count": 1, "artifacts": [
+                {"name": "android-start", "expired": False, "id": 10, "size_in_bytes": len(self.archive),
+                 "workflow_run": {"id": 12, "head_sha": SHA},
+                 "digest": "sha256:" + hashlib.sha256(self.archive).hexdigest()}]}
+        if url.endswith("actions/runs/12"):
+            return {"created_at": stamp(-60)}
+        if url.endswith("workspaces/" + api.WORKSPACE):
+            return {"data": {"id": WS, "attributes": {"execution-mode": "remote",
+                             "auto-apply": False, "locked": False, "terraform-version": start.VERSION,
+                             "name": api.WORKSPACE}}}
+        if "status_group" in url:
+            return dict(page, data=self.active)
+        if url.endswith("current-state-version"):
+            return {"data": {"id": self.version, "attributes": {"resources-processed": True,
+                             "created-at": self.deploy_time},
+                             "relationships": {"run": rel("run-previous" if self.version == STATE else RUN)}}}
+        if "/outputs?" in url:
+            return dict(page, data=[{"attributes": {"name": k, "value": v, "sensitive": False}}
+                                    for k, v in {"deployment_revision": DEPLOYED,
+                                                 "android_runner": self.runner}.items()])
+        if url.endswith("/plan/json-output"):
+            return self.plan
+        if url.endswith("run-previous"):
+            return {"data": {"id": "run-previous", "attributes": {"status": "applied"},
+                             "relationships": {"workspace": rel(WS)}}}
+        if url.endswith("/" + RUN):
+            eligible = self.status == "planned_and_saved"
+            return {"data": {"id": RUN, "attributes": {
+                "status": self.status, "has-changes": eligible, "actions": {"is-confirmable": eligible},
+                "save-plan": True, "refresh": True, "refresh-only": False, "plan-only": False,
+                "auto-apply": False, "is-destroy": False, "status-timestamps": {}},
+                "relationships": {"workspace": rel(WS), "input-state-version": rel(STATE),
+                                  "configuration-version": rel("cv-start"), "plan": rel("plan-start")}}}
+        self.fail("Unexpected API call")
+
+    def prepare_apply(self):
+        self.assertIn("Review", start.execute("plan", {}))
+        self.assertEqual((self.folder / "outputs").read_text(), "eligible=true\n")
+        public = (self.folder / api.RECEIPT).read_text()
+        for value in (TARGET, ACCOUNT, CANARY, "root_block_device", "remote_plan_format"):
+            self.assertNotIn(value, public)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), [api.RECEIPT, "outputs"])
+        os.environ.update(START_OPERATION="apply", GITHUB_RUN_ID="13", PLAN_RUN_ID="12",
+                          APPLY_CONFIRMATION=api.WORKSPACE)
+
+    def test_rollout_interlock(self):
+        self.prepare_apply()
+        with patch.object(start, "APPLY_ENABLED", False), self.assertRaisesRegex(Refusal, "disabled"):
+            start.execute("preflight-apply", {})
+        self.assertFalse(self.submissions)
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_reviewed_run_only_reconcile_lost_response_and_block_replay(self):
+        self.prepare_apply()
+        self.assertIn("HCP applied", start.execute("apply", {}))
+        with self.assertRaises(Refusal):
+            start.execute("apply", {})
+        self.assertEqual(self.submissions, [f"https://app.terraform.io/api/v2/runs/{RUN}/actions/apply"])
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_bad_dispatch_receipt_plan_or_provenance_cannot_apply(self):
+        self.prepare_apply()
+        for field, value in (("GITHUB_REF", "refs/tags/main"), ("GITHUB_RUN_ATTEMPT", "2"),
+                             ("GITHUB_EVENT_NAME", "pull_request"), ("PLAN_RUN_ID", "12/other"),
+                             ("APPLY_CONFIRMATION", "GptClaw-dev-host"), ("TF_WORKSPACE", "other")):
+            with patch.dict(os.environ, {field: value}), self.assertRaises(Refusal):
+                start.execute("apply", {})
+        for key, value in (("head_sha", DEPLOYED), ("event", "push"), ("conclusion", "failure"),
+                           ("path", "other"), ("run_attempt", 2), ("head_repository", {"full_name": "fork"})):
+            with patch.dict(self.gh_plan, {key: value}), self.assertRaises(Refusal):
+                start.execute("apply", {})
+        for changes in ({"head": DEPLOYED}, {"status": "discarded"}, {"status": "applied"},
+                        {"version": "sv-other"}, {"active": [{"attributes": {"status": "applying"}}]},
+                        {"receipt_override": {"binding": "tampered"}},
+                        {"extra_plans": [dict(self.gh_plan, id=14, run_number=9)]}):
+            with patch.multiple(self, **changes), self.assertRaises(Refusal):
+                start.execute("apply", {})
+        with patch.object(time, "time", return_value=time.time() + 901), self.assertRaisesRegex(Refusal, "expired"):
+            start.execute("apply", {})
+        self.plan["resource_changes"][2]["change"]["actions"] = ["update"]
+        with self.assertRaises(Refusal):
+            start.execute("apply", {})
+        self.assertFalse(self.submissions)
+
+    def test_already_running_never_issues_receipt(self):
+        self.runner["requested_state"] = "running"
+        self.plan = fixture("running", self.runner)
+        self.status = "planned_and_finished"
+        self.assertIn("Already running", start.execute("plan", {}))
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(self.submissions)
+
+    def test_ordinary_apply_overtaken_during_tests(self):
+        os.environ["GITHUB_WORKFLOW_REF"] = f"{api.REPO}/.github/workflows/terraform-dev-host.yml@refs/heads/main"
+        self.assertIn("ready", start.execute("guard-ordinary-apply", {}))
+        self.deploy_time = stamp()
+        with self.assertRaisesRegex(Refusal, "during checks"):
+            start.execute("guard-ordinary-apply", {})
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_state_outputs_can_lag_the_apply(self):
+        self.prepare_apply()
+        original = api.current_state
+        pending = [True]
+
+        def state(ws):
+            if self.submissions and pending:
+                pending.pop()
+                raise api.OutputsPending()
+            return original(ws)
+
+        with patch.object(api, "current_state", side_effect=state), patch.object(time, "sleep"):
+            self.assertIn("HCP applied", start.execute("apply", {}))
+        self.assertEqual(len(self.submissions), 1)
+        self.assertEqual(pending, [])
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_unresolved_confirmation_has_deadline_and_no_resubmission(self):
+        self.prepare_apply()
+        with patch.object(api, "confirm_run", side_effect=TimeoutError) as submit, \
+                patch.object(time, "monotonic", side_effect=[0, 1, 421]), patch.object(time, "sleep"):
+            with self.assertRaisesRegex(Refusal, "uncertain"):
+                start.execute("apply", {})
+            submit.assert_called_once_with(RUN)
+
+    def test_api_errors_fail_closed_without_printing_diagnostics(self):
+        for failure in (TimeoutError(CANARY), PermissionError(CANARY), ValueError(CANARY)):
+            self.http.side_effect = failure
+            with patch("sys.stdout", new_callable=io.StringIO) as log:
+                self.assertEqual(start.main("plan"), 1)
+            self.assertNotIn(CANARY, log.getvalue() + (self.folder / "summary").read_text())
+        self.assertFalse(self.submissions)
+
+
+class TransportTests(unittest.TestCase):
+    def test_duplicate_keys_and_untrusted_redirects(self):
+        with self.assertRaises(Refusal):
+            api.parse(b'{"sha":0,"sha":1}')
+        with patch.object(urllib.request, "build_opener") as build:
+            client = build.return_value
+            error = urllib.error.HTTPError("https://api.github.com", 302, "redirect",
+                                           {"Location": "https://invalid.example/token"}, None)
+            client.open.side_effect = error
+            with self.assertRaises(Refusal):
+                api.request("https://api.github.com", CANARY, download=True)
+            self.assertEqual(client.open.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

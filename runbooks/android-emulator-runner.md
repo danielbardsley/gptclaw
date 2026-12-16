@@ -52,7 +52,55 @@ qualification separately. Stop this runner through the protected workflow and
 close only the session-owned tunnel when the test session ends. The four-hour
 timer is a backstop, not completion evidence.
 
+## Start the retained Android runner
+
+**Rollout status — plan only after merge.** Use the
+[tested workflow](#provision-and-startstop) for an actual start until the
+[protected trial](../docs/053-android-runner-start/tasks.md#protected-trial-and-acceptance)
+verifies compatibility and a reviewed change enables apply.
+
+Coordinate the shared test session first. Do not interrupt another user's
+session. For the existing runner only, open **Actions → Start Android runner**
+on current **main**. Both operations require the protected `development`
+environment. Neither waits for CI. Remote operations share one lock with
+ordinary development deployments.
+
+1. Select **plan** and leave both apply fields empty. Keep the GitHub run ID
+   and open the HCP plan from the summary. If already running, skip apply
+   and [verify the private connection](#connect-and-verify). This does not
+   reset the four-hour shutdown timer.
+2. Require exactly one managed update to
+   `aws_ec2_instance_state.android_runner` from stopped to running. Verify
+   unchanged instance and encrypted disk, no key handoff and no unrelated
+   updates. The requested state output can already say running after an
+   automatic stop. The deployment SHA stays fixed to avoid retagging.
+3. **Once enabled**, choose **apply** in a new dispatch within 15 minutes.
+   Enter the reviewed plan's numeric GitHub run ID and `gptclaw-dev-host`.
+   Approve the environment when required. Only this reviewed HCP saved run
+   can be confirmed. Do not apply it in the HCP UI. Replan if main or state
+   changed, a newer plan exists, or the review window expired.
+4. Wait for the HCP result. A queued request is still pending. On interruption
+   or timeout, inspect that run before any new operation. Never force-unlock
+   or submit a second apply to resolve uncertainty. Record only sanitized
+   results and links. Verify the retained host, active stop timer, strict
+   private SSH and selected-device boot from forge-dev. Preserve the disk
+   if the emulator is unavailable.
+5. When everyone has finished, use the [tested stop](#provision-and-startstop)
+   with `stopped` and `none`. The start shortcut cannot stop a session.
+
+If deployment files changed, the plan is mixed, an identity differs, or HCP
+cannot prove scope, investigate before using the normal tested workflow.
+Never relax destruction guards or add permissions to force a start. For
+rollback, stop new dispatches, reconcile outstanding runs, discard unconfirmed
+plans through reviewed controls and revert the scoped changes by PR once
+jobs drain. Reverting code does not stop an instance.
+
 ## Provision and start/stop
+
+The full quality job runs before every plan and apply on this route, even
+for `running` and `none`. The default `stopped` can end an active session.
+If another start intervened since plan review, obtain a fresh tested plan.
+A state change during apply checks blocks submission.
 
 After review/merge, open the [Terraform development host workflow](https://github.com/danielbardsley/gptclaw/actions/workflows/terraform-dev-host.yml).
 Run on **main**, operation **plan**, Android runner state **running**. Inspect

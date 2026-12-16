@@ -1,7 +1,7 @@
 # GptClaw Platform Feature Catalogue
 
 - **Status:** Directional backlog; not a specification
-- **Last updated:** 2026-10-21 (America/New_York)
+- **Last updated:** 2026-12-16 (America/New_York)
 - **Architecture:** [GptClaw platform architecture](./architecture.md)
 - **Mobile delivery track:** [React Native / Expo sequence](./sequence-mobile.md)
 
@@ -253,6 +253,7 @@ account changes or publication.
 | OPS-002 | Host schedule | 5 | Optional | Stop the EC2 host during defined idle windows only after reliable remote wake-up exists. |
 | OPS-003 | Capacity recommendations | 5 | Optional | Recommend host resizing or project limits from observed demand. |
 | OPS-004 | Platform upgrade workflow | 4 | Candidate | Upgrade Ubuntu, Codex, Tailscale, Podman, templates, and schema through reviewed staged changes. |
+| OPS-005 | Start the retained Android EC2 instance | 1 | In review | [SPEC-053](../053-android-runner-start/spec.md) isolates the protected Android start from tests. Apply is disabled pending protected plan verification. Stops, key rotation and all other Terraform operations retain full tests. |
 
 ## 15. Slack and remote collaboration
 

@@ -5,6 +5,7 @@ on:
     paths:
       - .github/dependabot.yml
       - .github/workflows/terraform-dev-host.yml
+      - .github/workflows/android-runner-start.yml
       - infra/dev-host/**
       - scripts/**
       - schemas/**
@@ -32,6 +33,7 @@ on:
     paths:
       - .github/dependabot.yml
       - .github/workflows/terraform-dev-host.yml
+      - .github/workflows/android-runner-start.yml
       - infra/dev-host/**
       - scripts/**
       - schemas/**
@@ -87,10 +89,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: terraform-gptclaw-dev-host
-  cancel-in-progress: false
 
 env:
   TF_IN_AUTOMATION: "true"
@@ -157,6 +155,10 @@ jobs:
     name: Protected remote plan
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'plan'
     needs: quality
+    concurrency:
+      group: terraform-gptclaw-dev-host
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     environment: development
     steps:
@@ -192,6 +194,12 @@ jobs:
         working-directory: ${{ env.WORKING_DIRECTORY }}
         run: terraform init -input=false -lockfile=readonly
 
+      - name: Check current main and workspace availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HCP_TOKEN: ${{ secrets.TF_API_TOKEN_PLAN }}
+        run: python3 -B scripts/android_start.py guard-ordinary-plan
+
       - name: Run remote speculative plan
         id: remote-plan
         working-directory: ${{ env.WORKING_DIRECTORY }}
@@ -215,8 +223,15 @@ jobs:
 
   apply:
     name: Protected remote apply
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'apply'
     needs: quality
+    concurrency:
+      group: terraform-gptclaw-dev-host
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     environment: development
     steps:
@@ -264,6 +279,12 @@ jobs:
       - name: Initialize HCP Terraform
         working-directory: ${{ env.WORKING_DIRECTORY }}
         run: terraform init -input=false -lockfile=readonly
+
+      - name: Refuse an apply overtaken by another deployment during checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HCP_TOKEN: ${{ secrets.TF_API_TOKEN_APPLY }}
+        run: python3 -B scripts/android_start.py guard-ordinary-apply
 
       - name: Run protected remote apply
         working-directory: ${{ env.WORKING_DIRECTORY }}
