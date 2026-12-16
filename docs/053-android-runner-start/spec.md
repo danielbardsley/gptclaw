@@ -20,7 +20,9 @@ runs or waits for tests.
 This exception covers **starting the existing instance only**. The project
 owner approved the scope and requested implementation on 2026-12-16.
 Apply remains disabled until the protected trial and reviewed activation.
-Merge, live operation and acceptance remain pending.
+[PR #131](https://github.com/danielbardsley/gptclaw/pull/131) merged.
+The [first protected plan](tasks.md#handover) stopped on unexpected drift.
+Live start and acceptance remain pending.
 
 ## Why a separate start action
 

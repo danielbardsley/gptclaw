@@ -1,6 +1,6 @@
 # SPEC-053 technical design — Start the retained Android runner
 
-**Implementation in review · OPS-005 · 2026-12-16 · Owner — project owner**
+**Activation pending · OPS-005 · 2026-12-16 · Owner — project owner**
 
 [Specification](spec.md) · [Tasks](tasks.md) ·
 [Host pipeline contract](../001-bootstrap-remote-development-host/spec.md) ·
@@ -186,6 +186,9 @@ variable cannot enable it. See the [operator instructions](../../runbooks/androi
   CLI output, plan JSON, response bodies, environment and debug traces.
   Clean private temporary files on exit. Always summarize the actor, SHAs,
   stage, elapsed times, safe reason and available GitHub/HCP links.
+  For drift, report only resource addresses from the checked-in inventory
+  and reviewed top-level field labels. Hide values, unrecognized names and
+  nested keys. Diagnostic labels never authorize changes.
 - From forge-dev follow the [private connection procedure](../../runbooks/android-emulator-runner.md#connect-and-verify).
   Verify saved SSH trust, host identity, active timer and loopback tunnel,
   then `sys.boot_completed=1` on `127.0.0.1:15555`. If unreachable, report

@@ -54,7 +54,7 @@ timer is a backstop, not completion evidence.
 
 ## Start the retained Android runner
 
-**Rollout status — plan only after merge.** Use the
+**Rollout status — plan only.** Use the
 [tested workflow](#provision-and-startstop) for an actual start until the
 [protected trial](../docs/053-android-runner-start/tasks.md#protected-trial-and-acceptance)
 verifies compatibility and a reviewed change enables apply.
@@ -87,6 +87,13 @@ ordinary development deployments.
    if the emulator is unavailable.
 5. When everyone has finished, use the [tested stop](#provision-and-startstop)
    with `stopped` and `none`. The start shortcut cannot stop a session.
+
+If the summary reports **Unexpected resource drift**, open its HCP run link.
+Compare observed changes outside Terraform with the proposed actions. A
+refresh can detect changes even when the displayed plan proposes only one
+update. Share only public resource addresses and field names for diagnosis.
+Keep values, IDs and plan files private. Never confirm a refused run.
+After resolving the cause, dispatch a new plan from current `main`.
 
 If deployment files changed, the plan is mixed, an identity differs, or HCP
 cannot prove scope, investigate before using the normal tested workflow.

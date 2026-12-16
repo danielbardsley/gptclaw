@@ -388,6 +388,62 @@ class DispatchTests(unittest.TestCase):
         self.assertFalse(list(self.folder.iterdir()))
         self.assertFalse(self.submissions)
 
+    def test_timer_stop_and_dev_host_drift_with_only_one_proposed_update(self):
+        # The trial log reported these two observations but no field names.
+        # Use a synthetic host change. The normal shutdown must not be blamed.
+        self.runner["requested_state"] = "running"
+        self.plan = fixture(runner=self.runner)
+        stopped = self.plan["resource_changes"][1]["change"]["before"]
+        refreshed = self.plan["resource_changes"][2]["change"]["before"]
+        self.plan["resource_drift"] = [
+            resource(POWER, dict(stopped, state="running"), stopped),
+            resource(HOST, {"tags": {"Name": CANARY}}, refreshed),
+        ]
+        with self.assertRaisesRegex(Refusal, "Unexpected resource drift") as refusal:
+            start.execute("plan", {})
+        reason = str(refusal.exception)
+        self.assertIn(HOST + " (tags)", reason)
+        self.assertNotIn(POWER, reason)
+        self.assertNotIn(CANARY, reason)
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(self.submissions)
+
+    def test_plan_drift_reports_only_public_labels_and_never_issues_receipt(self):
+        self.plan["resource_drift"] = [
+            resource(HOST, {"tags": {}}, {"tags": {CANARY: TARGET}, CANARY: ACCOUNT}),
+            resource(INSTANCE, {"id": TARGET, "root_block_device": []},
+                     {"id": TARGET, "root_block_device": [{"volume_id": CANARY}]}),
+        ]
+        with patch("sys.stdout", new_callable=io.StringIO) as log:
+            self.assertEqual(start.main("plan"), 1)
+        for message in (log.getvalue(), (self.folder / "summary").read_text()):
+            self.assertIn(HOST + " (tags, unlisted field)", message)
+            self.assertIn(INSTANCE + " (root_block_device)", message)
+            self.assertIn("Inspect the HCP run", message)
+            for secret in (CANARY, TARGET, ACCOUNT):
+                self.assertNotIn(secret, message)
+        self.assertFalse((self.folder / api.RECEIPT).exists())
+        self.assertFalse((self.folder / "outputs").exists())
+        self.assertFalse(self.submissions)
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_drift_refusals_distinguish_untrusted_address_action_and_identity(self):
+        self.prepare_apply()
+        for entry, reason in (
+            (resource("aws_instance." + CANARY, {}, {"id": TARGET}), "outside the deployed inventory"),
+            (dict(resource(POWER, {}, {}), change={"actions": ["delete"]}), "Unexpected drift action"),
+            (resource(POWER, {"id": TARGET}, {"id": CANARY}), "inconsistent with the retained instance ID"),
+            (resource(POWER, {"id": TARGET, "state": "stopped"},
+                      {"id": TARGET, "state": "running"}), "outside a routine Android shutdown"),
+        ):
+            with self.subTest(reason=reason):
+                self.plan["resource_drift"] = [entry]
+                with self.assertRaisesRegex(Refusal, reason) as refusal:
+                    start.execute("apply", {})
+                self.assertNotIn(CANARY, str(refusal.exception))
+                self.assertNotIn(TARGET, str(refusal.exception))
+        self.assertFalse(self.submissions)
+
     def test_ordinary_apply_overtaken_during_tests(self):
         os.environ["GITHUB_WORKFLOW_REF"] = f"{api.REPO}/.github/workflows/terraform-dev-host.yml@refs/heads/main"
         self.assertIn("ready", start.execute("guard-ordinary-apply", {}))

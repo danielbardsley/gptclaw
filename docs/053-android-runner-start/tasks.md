@@ -1,6 +1,6 @@
 # SPEC-053 tasks — Start the Android runner
 
-**Implementation in review · OPS-005 · 2026-12-16 · Owner — project owner**
+**Activation pending · OPS-005 · 2026-12-16 · Owner — project owner**
 
 [Specification](spec.md) · [Technical design and traceability](technical-design.md)
 
@@ -12,8 +12,8 @@
   start-only exception and keep every other Terraform operation tested.
 - [x] **T1** — The project owner selected the start-only scope and requested
   implementation of SPEC-053 on 2026-12-16. This approves the specification
-  and authorizes implementation. Publication of a separate draft implementation
-  PR is authorized. Merge and live operation remain pending.
+  and authorizes implementation. The project owner subsequently
+  authorized publication and merge. Live start remains pending.
 
 ## Implementation after authorization
 
@@ -28,7 +28,7 @@
   confirmation. Bound waits and reconcile unknown outcomes. Keep apply
   unavailable until protected plan compatibility is verified. Add sanitized
   timing and refusal summaries. R2, R3, R5 / AC2, AC3, AC6.
-- [ ] **T4** — Add offline routing, helper and recovery tests to the full
+- [x] **T4** — Add offline routing, helper and recovery tests to the full
   checker. Review and merge through a PR with the existing gates. Before
   changing lock placement, drain older deployment runs. R1–R5 / AC1–AC4, AC6.
 
@@ -88,8 +88,17 @@
 
 ## Handover
 
-T2 and T3 are implemented on the review branch. The dedicated start workflow
-and [offline tests](../../scripts/tests/test_android_start.py) cover the
-retained transition, isolated deployment locks, confirmed run and recovery.
-T4 remains open for verification, review and merge. T5 requires a protected
-plan on merged main. No environment settings or AWS resources were changed.
+[PR #131](https://github.com/danielbardsley/gptclaw/pull/131) merged as
+`f6e63c9` after both Terraform checks passed. The PR records the local checks
+and separate application CI failures. No development deployment was active
+at the pre-merge check.
+
+The [first T5 plan](https://github.com/danielbardsley/gptclaw/actions/runs/49919084616)
+reached the drift check and failed there. The project owner supplied the
+HCP plan log. It recorded refresh updates on the Android power resource and
+`aws_instance.dev_host`, with just one proposed update to Android power,
+no additions or removals and all 15 outputs unchanged. The log omitted the
+refreshed field names. No receipt was issued and apply was skipped.
+Keep activation blocked until the development host drift can be explained
+and a fresh protected plan verifies the entire start. Use the [runbook](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner)
+and the [offline refusal tests](../../scripts/tests/test_android_start.py).
