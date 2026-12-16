@@ -1,0 +1,91 @@
+# SPEC-053 tasks — Start the Android runner
+
+**Draft · OPS-005 · 2026-12-16 · Owner — project owner**
+
+[Specification](spec.md) · [Technical design and traceability](technical-design.md)
+
+## Planning
+
+- [x] **T0** — Inspect the workflows, checker, pinned configuration, runner
+  lifecycle, existing approvals and job timings at the revisions linked in
+  the [analysis](technical-design.md#observed-pipeline). Document the
+  start-only exception and keep every other Terraform operation tested.
+- [ ] **T1** — Project owner reviews scope, retained deployment revision,
+  HCP confirmation by run ID, review window and timing target. Record spec
+  approval and implementation authorization separately. No deployment is
+  requested by this draft.
+
+## Implementation after authorization
+
+- [ ] **T2** — Add manual start plan/apply routing, shared remote concurrency,
+  current-main and environment checks. Keep the existing quality dependencies
+  intact. Add new workflow paths to development PR and push coverage.
+  Update the [Android runbook](../../runbooks/android-emulator-runner.md) and
+  [repository workflow list](../../README.md) to explain plan review, default
+  stop behavior, session ownership and the tested fallback. R1, R3, R4 / AC1, AC3, AC4.
+- [ ] **T3** — Implement deployment tree and identity comparison, fixed inputs,
+  full remote refresh, plan allowlist, short-lived receipt and single-run
+  confirmation. Bound waits and reconcile unknown outcomes. Keep apply
+  unavailable until protected plan compatibility is verified. Add sanitized
+  timing and refusal summaries. R2, R3, R5 / AC2, AC3, AC6.
+- [ ] **T4** — Add offline routing, helper and recovery tests to the full
+  checker. Review and merge through a PR with the existing gates. Before
+  changing lock placement, drain older deployment runs. R1–R5 / AC1–AC4, AC6.
+
+### Verification for T4
+
+1. Exercise workflow jobs and dependencies for each row of the
+   [routing table](spec.md#why-a-separate-start-action). Simulate absent,
+   pending, failed, cancelled, skipped and passing quality. Check simultaneous
+   CI/start, competing protected jobs, a changed main SHA, and an ordinary
+   apply waiting while a start occurs. Reject untrusted events and leaked
+   Android inputs. No CI outcome may enable any other shortcut.
+2. Use synthetic plan and API fixtures. Cover timer-induced shutdown with
+   stale requested state, unchanged infrastructure after an app merge,
+   changed root tree, already running, transitional state, missing or changed
+   disk/instance, tag drift, stop, rotation, extra changes, unknown actions,
+   malformed responses and denied access. Assert zero apply calls on refusal.
+3. Exercise invalid or expired provenance, wrong confirmation, newer plan,
+   intervening state change, stale HCP status and replay. Simulate timeout
+   before and after confirmation. Assert at most one submission, safe
+   reconciliation and redaction using synthetic markers.
+4. Run the [repository gates](../../AGENTS.md#commands-and-quality-gates)
+   for implementation. Use the prepared Python 3.12 environment, shell
+   syntax checks for changed Bash, `./scripts/check-repository.sh`, focused
+   new tests, `git diff --check` and `git diff --cached --check`. In
+   `infra/dev-host` use pinned Terraform format, backend-free initialization
+   with the read-only lock, validation and tests after inspecting provider
+   declarations. Retain the [mocked lifecycle tests](../../infra/dev-host/tests/android-runner.tftest.hcl)
+   and real local cloud-init rendering. Record local and CI outcomes
+   separately. Keep these checks out of the new start jobs. Ordinary
+   dispatches continue to run their full quality jobs.
+
+## Protected trial and acceptance
+
+- [ ] **T5** — Under authorized operating scope, identify a pre-existing
+  synthetic marker or place one before a tested stop. Verify the protected
+  plan on merged main with the retained runner stopped. Confirm the existing
+  permissions, saved-plan status, expected real refresh fields, unchanged
+  deployment tags and single allowed update. If the plan cannot be proved
+  safe, leave apply disabled. Enable confirmation through reviewed code after
+  this check and obtain a fresh plan for the merged revision. Conduct the
+  first live start with separate review and confirmation. Capture job times,
+  concurrent CI behavior, HCP outcome, unchanged identity, strict private
+  access, boot, timer and a retained synthetic marker. R1–R5 / AC1–AC3, AC5.
+- [ ] **T6** — Verify a second start makes no changes. Close only owned tunnels,
+  coordinate with other users, then run a tested stop plan and confirmed
+  apply. Verify stopped state. Rehearse rollback and timeout recovery with
+  fixtures. Record sanitized links, measurements, limitations and owner
+  disposition in `acceptance.md`. Reconcile the catalogue after merge and
+  acceptance. R3–R5 / AC4–AC6.
+
+## Independent follow-up
+
+- [ ] **T7** — If selected after startup works, add named suite timings and
+  compare a bounded parallel CI trial with the serial baseline. Require
+  identical coverage and failure gating, lower elapsed time and an explicit
+  runner-cost comparison before adoption. Keep this outside AC1–AC6.
+
+Only analysis and planning are complete. The project owner's next decision
+is review of the draft. No workflow, infrastructure, environment setting or
+runner state has changed.
