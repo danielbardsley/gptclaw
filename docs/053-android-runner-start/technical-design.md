@@ -1,6 +1,6 @@
 # SPEC-053 technical design — Start the retained Android runner
 
-**Proposed · OPS-005 · 2026-12-16 · Owner — project owner**
+**Implementation in review · OPS-005 · 2026-12-16 · Owner — project owner**
 
 [Specification](spec.md) · [Tasks](tasks.md) ·
 [Host pipeline contract](../001-bootstrap-remote-development-host/spec.md) ·
@@ -158,9 +158,26 @@ an uncertain apply. [HCP discards stale saved plans](https://developer.hashicorp
 
 This is a proposed narrow extension of SPEC-001's CLI workflow. The CLI creates
 the remote plan. GitHub confirms it through HCP's run API so no plan file is
-transferred between jobs. The project owner must review this choice. Prove
+transferred between jobs. The project owner authorized implementation. Prove
 existing token access, saved-plan support and the JSON shape without expanding
 permissions. If unavailable, keep the shortcut disabled and use the tested path.
+
+## Implementation and rollout
+
+The [workflow](../../.github/workflows/android-runner-start.yml) invokes
+[the entry point](../../scripts/android_start.py) with the standard library
+[HTTPS client](../../scripts/lib/android_start_api.py) and
+[plan checks](../../scripts/lib/android_start_plan.py). The client reads
+the workspace, current state metadata and selected outputs, with no state
+file download. The public receipt expires for review after 15 minutes.
+GitHub retains the archive for one day. Only the start apply and ordinary
+apply jobs need read access to Actions metadata. The helper also refuses an
+ordinary apply overtaken by a state change during the full quality job.
+
+The checked-in `APPLY_ENABLED` gate blocks both start apply entry points.
+After the protected plan proves compatibility, change the gate by reviewed
+PR and rerun the plan at the new main SHA. A dispatch input or repository
+variable cannot enable it. See the [operator instructions](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner).
 
 ## Operations and recovery
 

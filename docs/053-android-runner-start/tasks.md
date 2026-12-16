@@ -1,6 +1,6 @@
 # SPEC-053 tasks — Start the Android runner
 
-**Draft · OPS-005 · 2026-12-16 · Owner — project owner**
+**Implementation in review · OPS-005 · 2026-12-16 · Owner — project owner**
 
 [Specification](spec.md) · [Technical design and traceability](technical-design.md)
 
@@ -10,20 +10,20 @@
   lifecycle, existing approvals and job timings at the revisions linked in
   the [analysis](technical-design.md#observed-pipeline). Document the
   start-only exception and keep every other Terraform operation tested.
-- [ ] **T1** — Project owner reviews scope, retained deployment revision,
-  HCP confirmation by run ID, review window and timing target. Record spec
-  approval and implementation authorization separately. No deployment is
-  requested by this draft.
+- [x] **T1** — The project owner selected the start-only scope and requested
+  implementation of SPEC-053 on 2026-12-16. This approves the specification
+  and authorizes implementation. Publication of a separate draft implementation
+  PR is authorized. Merge and live operation remain pending.
 
 ## Implementation after authorization
 
-- [ ] **T2** — Add manual start plan/apply routing, shared remote concurrency,
+- [x] **T2** — Add manual start plan/apply routing, shared remote concurrency,
   current-main and environment checks. Keep the existing quality dependencies
   intact. Add new workflow paths to development PR and push coverage.
   Update the [Android runbook](../../runbooks/android-emulator-runner.md) and
   [repository workflow list](../../README.md) to explain plan review, default
   stop behavior, session ownership and the tested fallback. R1, R3, R4 / AC1, AC3, AC4.
-- [ ] **T3** — Implement deployment tree and identity comparison, fixed inputs,
+- [x] **T3** — Implement deployment tree and identity comparison, fixed inputs,
   full remote refresh, plan allowlist, short-lived receipt and single-run
   confirmation. Bound waits and reconcile unknown outcomes. Keep apply
   unavailable until protected plan compatibility is verified. Add sanitized
@@ -86,6 +86,10 @@
   identical coverage and failure gating, lower elapsed time and an explicit
   runner-cost comparison before adoption. Keep this outside AC1–AC6.
 
-Only analysis and planning are complete. The project owner's next decision
-is review of the draft. No workflow, infrastructure, environment setting or
-runner state has changed.
+## Handover
+
+T2 and T3 are implemented on the review branch. The dedicated start workflow
+and [offline tests](../../scripts/tests/test_android_start.py) cover the
+retained transition, isolated deployment locks, confirmed run and recovery.
+T4 remains open for verification, review and merge. T5 requires a protected
+plan on merged main. No environment settings or AWS resources were changed.

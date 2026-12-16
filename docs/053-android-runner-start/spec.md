@@ -1,13 +1,13 @@
 # SPEC-053 — Start the Android EC2 instance without running the build
 
-**Draft for review · OPS-005 · 2026-12-16 · Owner — project owner**
+**Implementation authorized · OPS-005 · 2026-12-16 · Owner — project owner**
 
 [Technical design and measurements](technical-design.md) · [Tasks](tasks.md) ·
 [Platform architecture](../platform/architecture.md)
 
 ## What changes for the operator
 
-The proposed **Start Android runner** workflow has two manual steps. Neither
+The [Start Android runner](../../.github/workflows/android-runner-start.yml) workflow has two manual steps. Neither
 runs or waits for tests.
 
 1. On current `main`, run **plan**. Review the linked HCP Terraform plan for
@@ -18,8 +18,9 @@ runs or waits for tests.
    Verify Android readiness from forge-dev after the start succeeds.
 
 This exception covers **starting the existing instance only**. The project
-owner requested analysis and a specification. Approval, implementation,
-merge, live operation and acceptance remain pending.
+owner approved the scope and requested implementation on 2026-12-16.
+Apply remains disabled until the protected trial and reviewed activation.
+Merge, live operation and acceptance remain pending.
 
 ## Why a separate start action
 
@@ -80,7 +81,6 @@ the delay and the scope check.
 
 The first live milestone is one authorized stopped-to-running transition
 followed by private Android readiness. Keep [runner acceptance](../051-android-emulator-runner/tasks.md)
-and app acceptance separate. The project owner reviews the proposed timing
-target and [plan confirmation mechanism](technical-design.md#review-and-apply)
-before implementation. Record CI, live evidence and owner acceptance separately
+and app acceptance separate. The [plan confirmation mechanism](technical-design.md#review-and-apply)
+and timing target require verification in the protected trial. Record CI, live evidence and owner acceptance separately
 before marking this feature Delivered.
