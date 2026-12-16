@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Protected GitHub Actions entry point for starting an existing Android runner."""
 
+import http.client
 import json
 import os
 import re
@@ -115,7 +116,7 @@ def submit_once(run_id, ws, deployed, runner):
     # this run afterwards. HCP, not a local retry loop, owns the transition.
     try:
         api.confirm_run(run_id)
-    except (OSError, Refusal):
+    except (OSError, http.client.HTTPException, Refusal):
         pass
     deadline = time.monotonic() + 420
     while time.monotonic() < deadline:
@@ -135,7 +136,7 @@ def submit_once(run_id, ws, deployed, runner):
             else:
                 require(status in ("confirmed", "apply_queued", "applying", "planned_and_saved"),
                         "Start did not complete. Review this HCP run before another operation.")
-        except OSError:
+        except (OSError, http.client.HTTPException, api.OutputsPending):
             pass
         time.sleep(5)
     raise Refusal("Start outcome uncertain. Reconcile this HCP run before any further action.")
@@ -161,17 +162,20 @@ def execute(mode, record):
     if mode == "plan":
         plan_id = int(env["GITHUB_RUN_ID"])
         plan = remote_plan(sha, deployed, org, ws, record)
+        binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
+        config, plan_ref = api.saved_run(record["run"], ws, state, start=binding is not None)
         created = datetime.now(timezone.utc).isoformat()
     else:
         plan_id = int(env["PLAN_RUN_ID"])
         receipt = api.read_receipt(plan_id, sha)
         created = receipt["created_at"]
         record["run"] = api.resource_id(receipt["hcp_run"], "run")
+        # Verify HCP workspace and state before reading sensitive plan data.
+        config, plan_ref = api.saved_run(record["run"], ws, state, start=True)
         plan = api.hcp(f"runs/{record['run']}/plan/json-output")
+        binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
 
     run_id = record["run"]
-    binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
-    config, plan_ref = api.saved_run(run_id, ws, state, start=binding is not None)
     require(api.current_state(ws)["id"] == state, "State changed since the start plan.")
     if binding is None:
         require(mode == "plan", "An already-running instance cannot be applied.")

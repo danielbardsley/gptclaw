@@ -103,6 +103,7 @@ def inspect_plan(plan, deployment, runner, inventory, version):
     instance = resources[INSTANCE]["before"]
     disk, = instance["root_block_device"]
     require(instance["id"] == target and instance["tags"]["Name"] == RUNNER
+            and instance["region"] == REGION
             and instance["arn"] == f"arn:aws:ec2:{REGION}:{account}:instance/{target}"
             and instance["instance_initiated_shutdown_behavior"] == "stop"
             and disk["encrypted"] is True and re.fullmatch(r"vol-[0-9a-f]{17}", disk["volume_id"]),
@@ -110,6 +111,7 @@ def inspect_plan(plan, deployment, runner, inventory, version):
     power = resources[POWER]
     before = power["before"]
     require(before["id"] == before["instance_id"] == target and before["force"] is False
+            and before["region"] == REGION
             and before["state"] == instance["instance_state"]
             and before["state"] in ("running", "stopped"),
             "Runner missing, transitioning or inconsistent.")

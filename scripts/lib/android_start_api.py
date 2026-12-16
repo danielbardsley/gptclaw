@@ -115,8 +115,9 @@ def read_receipt(plan_id, sha):
         require(item.filename == RECEIPT and 0 < item.file_size <= 4096,
                 "Unexpected receipt contents.")
         receipt = parse(archive.read(item))
+    # GitHub timestamps have second precision, unlike the receipt.
     require(timestamp(plan["created_at"]) <= timestamp(receipt["created_at"])
-            <= timestamp(plan["updated_at"]), "Receipt time does not match the plan job.")
+            < timestamp(plan["updated_at"]) + 1, "Receipt time does not match the plan job.")
     return receipt
 
 
@@ -149,10 +150,15 @@ def require_idle(ws):
             "Unresolved HCP operation. Reconcile it before proceeding.")
 
 
+class OutputsPending(Refusal):
+    """HCP is still deriving outputs from the new state version."""
+
+
 def current_state(ws):
     state = hcp(f"workspaces/{ws}/current-state-version")["data"]
     resource_id(state["id"], "sv")
-    require(state["attributes"]["resources-processed"] is True, "State outputs not ready.")
+    if state["attributes"]["resources-processed"] is not True:
+        raise OutputsPending("State outputs not ready.")
     return state
 
 
@@ -160,7 +166,7 @@ def deployment(ws):
     state = current_state(ws)
     run_id = relationship(state, "run", "run")
     applied = hcp(f"runs/{run_id}")["data"]
-    require(applied["attributes"]["status"] == "applied"
+    require(applied["id"] == run_id and applied["attributes"]["status"] == "applied"
             and relationship(applied, "workspace", "ws") == ws, "Missing successful deployment.")
     result = hcp(f"state-versions/{state['id']}/outputs?page%5Bsize%5D=100")
     require(not result["meta"]["pagination"]["next-page"], "Incomplete deployment outputs.")

@@ -50,11 +50,11 @@ def resource(address, old, new):
 
 
 def fixture(state="stopped", runner=RUNNER_OUTPUT):
-    instance = {"id": TARGET, "instance_state": state, "tags": {"Name": RUNNER},
+    instance = {"id": TARGET, "instance_state": state, "region": "us-east-1", "tags": {"Name": RUNNER},
                 "arn": f"arn:aws:ec2:us-east-1:{ACCOUNT}:instance/{TARGET}",
                 "root_block_device": [{"encrypted": True, "volume_id": "vol-11111111111111111"}],
                 "instance_initiated_shutdown_behavior": "stop"}
-    power = {"state": state, "id": TARGET, "instance_id": TARGET, "force": False}
+    power = {"state": state, "id": TARGET, "instance_id": TARGET, "force": False, "region": "us-east-1"}
     variables = {"android_runner_state": "running", "android_key_rotation": "none",
                  "aws_account_id": ACCOUNT, "environment": "development",
                  "deployment_revision": DEPLOYED, "aws_region": "us-east-1"}
@@ -189,6 +189,22 @@ class ScopeTests(unittest.TestCase):
                 with self.assertRaises(Refusal):
                     self.inspect(plan)
 
+    def test_explicit_region_and_unchanged_disk_are_required(self):
+        for position, attribute, value in ((0, "region", "us-west-2"), (1, "region", "us-east-2"),
+                                           (0, "id", "i-00000000000000000")):
+            plan = fixture()
+            change = plan["resource_changes"][position]["change"]
+            for side in ("before", "after"):
+                change[side][attribute] = value
+            with self.assertRaises(Refusal):
+                self.inspect(plan)
+        plan = fixture()
+        before = copy.deepcopy(plan["resource_changes"][0]["change"]["before"])
+        before["root_block_device"][0]["volume_id"] = "vol-22222222222222222"
+        plan["resource_drift"] = [resource(INSTANCE, before, plan["resource_changes"][0]["change"]["before"])]
+        with self.assertRaises(Refusal):
+            self.inspect(plan)
+
     def test_changed_tree_and_dirty_checkout_are_blocked(self):
         for values in (["", "one", "two"], ["", "one", "one", "?? unexpected"]):
             with patch.object(start, "git", side_effect=values), self.assertRaises(Refusal):
@@ -303,7 +319,8 @@ class DispatchTests(unittest.TestCase):
         if url.endswith("/plan/json-output"):
             return self.plan
         if url.endswith("run-previous"):
-            return {"data": {"attributes": {"status": "applied"}, "relationships": {"workspace": rel(WS)}}}
+            return {"data": {"id": "run-previous", "attributes": {"status": "applied"},
+                             "relationships": {"workspace": rel(WS)}}}
         if url.endswith("/" + RUN):
             eligible = self.status == "planned_and_saved"
             return {"data": {"id": RUN, "attributes": {
@@ -377,6 +394,32 @@ class DispatchTests(unittest.TestCase):
         self.deploy_time = stamp()
         with self.assertRaisesRegex(Refusal, "during checks"):
             start.execute("guard-ordinary-apply", {})
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_state_outputs_can_lag_the_apply(self):
+        self.prepare_apply()
+        original = api.current_state
+        pending = [True]
+
+        def state(ws):
+            if self.submissions and pending:
+                pending.pop()
+                raise api.OutputsPending()
+            return original(ws)
+
+        with patch.object(api, "current_state", side_effect=state), patch.object(time, "sleep"):
+            self.assertIn("HCP applied", start.execute("apply", {}))
+        self.assertEqual(len(self.submissions), 1)
+        self.assertEqual(pending, [])
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_unresolved_confirmation_has_deadline_and_no_resubmission(self):
+        self.prepare_apply()
+        with patch.object(api, "confirm_run", side_effect=TimeoutError) as submit, \
+                patch.object(time, "monotonic", side_effect=[0, 1, 421]), patch.object(time, "sleep"):
+            with self.assertRaisesRegex(Refusal, "uncertain"):
+                start.execute("apply", {})
+            submit.assert_called_once_with(RUN)
 
     def test_api_errors_fail_closed_without_printing_diagnostics(self):
         for failure in (TimeoutError(CANARY), PermissionError(CANARY), ValueError(CANARY)):
