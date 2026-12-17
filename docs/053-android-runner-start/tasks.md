@@ -45,7 +45,7 @@
    changed root tree, already running, transitional state, missing or changed
    disk/instance, tag drift, stop, rotation, extra changes, unknown actions,
    malformed responses and denied access. Assert zero apply calls on refusal.
-3. Exercise invalid or expired provenance, wrong confirmation, newer plan,
+3. Exercise invalid or expired provenance, wrong confirmation, substituted plan,
    intervening state change, stale HCP status and replay. Simulate timeout
    before and after confirmation. Assert at most one submission, safe
    reconciliation and redaction using synthetic markers.
@@ -57,7 +57,7 @@
    with the read-only lock, validation and tests after inspecting provider
    declarations. Retain the [mocked lifecycle tests](../../infra/dev-host/tests/android-runner.tftest.hcl)
    and real local cloud-init rendering. Record local and CI outcomes
-   separately. Keep these checks out of the new start jobs. Ordinary
+   separately. Keep these checks out of the start job. Ordinary
    dispatches continue to run their full quality jobs.
 
 ## Protected trial and acceptance
@@ -67,9 +67,9 @@
   plan on merged main with the retained runner stopped. Confirm the existing
   permissions, saved-plan status, expected real refresh fields, unchanged
   deployment tags and single allowed update. If the plan cannot be proved
-  safe, leave apply disabled. Enable confirmation through reviewed code after
-  this check and obtain a fresh plan for the merged revision. Conduct the
-  first live start with separate review and confirmation. Capture job times,
+  safe, refuse the start. Move from the initial two-dispatch trial to the
+  reviewed single-job implementation. Confirm the first live start by
+  manual dispatch on the merged revision. Capture job times,
   concurrent CI behavior, HCP outcome, unchanged identity, strict private
   access, boot, timer and a retained synthetic marker. R1–R5 / AC1–AC3, AC5.
 - [ ] **T6** — Verify a second start makes no changes. Close only owned tunnels,
@@ -103,12 +103,21 @@ refreshed field names. No receipt was issued and apply was skipped.
 After [PR #132](https://github.com/danielbardsley/gptclaw/pull/132), the
 [second T5 plan](https://github.com/danielbardsley/gptclaw/actions/runs/49939164081)
 at `9f4200c` identified `aws_instance.dev_host.ebs_block_device`. It issued
-no receipt and skipped apply. This identifies the block only. The nested
-change remains unconfirmed.
+no receipt and skipped apply. That run did not identify the nested change.
 
 On 2026-12-17 the project owner approved checking a
 [verified tag refresh](technical-design.md#separate-project-volume-observation)
 and reporting safe nested field names. [Offline tests](../../scripts/tests/test_android_start.py)
-use synthetic examples. Keep activation blocked pending a fresh
-[protected plan](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner)
-that verifies the actual observation and the entire retained start.
+use synthetic examples.
+
+Following [PR #133](https://github.com/danielbardsley/gptclaw/pull/133), the
+[third plan](https://github.com/danielbardsley/gptclaw/actions/runs/49961833106)
+at `b631a1f` verified the tag-only observation and the start-only plan.
+It failed during the subsequent metadata or receipt processing. The log
+does not identify the missing field or operation. No apply was submitted.
+
+The project owner requested a single manual start on 2026-12-17. This
+supersedes the two-dispatch design for Android starts only. Keep the
+same protected path, exact confirmation, receipt and double inspection.
+T5 remains open for activation and the first verified live start. Follow
+the [runbook](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner).

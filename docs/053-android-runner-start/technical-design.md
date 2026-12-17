@@ -39,23 +39,21 @@ includes dependencies and can hide drift.
 
 ## Routing and concurrency
 
-1. Add a dedicated manual-only `.github/workflows/android-runner-start.yml`.
-   The only inputs are `operation` (default `plan`, or `apply`),
-   `plan_run_id` (positive decimal GitHub run ID) and `confirmation`. The
-   last two are empty for plan and mandatory for apply. Reject other
-   combinations, reruns and wrong refs. Show the two dispatches and the
-   review link together in the plan summary.
+1. A single manual dispatch of [.github/workflows/android-runner-start.yml](../../.github/workflows/android-runner-start.yml)
+   runs one job. Require exact `gptclaw-dev-host` confirmation on current
+   `main` for this specific start. Reject reruns, wrong refs and other events.
+   The operator cannot supply a run ID, Terraform inputs or a target.
 2. Keep both `needs: quality` dependencies in the ordinary development workflow.
    Add the new workflow to its pull-request and main-push path filters.
    Its existing `scripts/**` filter covers the new helper and tests.
    Keep deployment inputs out of mocked tests per [PR #126](https://github.com/danielbardsley/gptclaw/pull/126).
    Leave federation, including its separate environment and tests, untouched.
-3. Move `terraform-gptclaw-dev-host` from workflow level to the four
-   protected jobs (ordinary plan/apply and start plan/apply). Keep
+3. Move `terraform-gptclaw-dev-host` from workflow level to the three
+   protected jobs (ordinary plan, ordinary apply and Android start). Keep
    `cancel-in-progress: false`. Use [GitHub's queued concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency)
    with `queue: max` to prevent a later request displacing a pending one.
    Leave CI outside that group. Recheck freshness under the lock after
-   approval. The lock covers one job, never the human review interval.
+   approval. Keep the same lock through both start steps.
    Check HCP for unresolved operations even after a GitHub job ends.
 4. Keep ordinary plan and apply fully tested even when their inputs happen
    to be `running` and `none`. The default `stopped` on an ordinary apply
@@ -74,15 +72,15 @@ the existing [Terraform pin](../../infra/dev-host/.terraform-version) and
 [provider lock](../../infra/dev-host/.terraform.lock.hcl). Require current
 `refs/heads/main` and the protected `development` environment. Verify the
 live main SHA before accessing HCP and again before submitting work. Restrict
-the environment to main. Only the plan job receives `TF_API_TOKEN_PLAN`,
-only apply receives `TF_API_TOKEN_APPLY`. These are powerful team tokens,
+the environment to main. Only the plan step receives `TF_API_TOKEN_PLAN`,
+only the apply step receives `TF_API_TOKEN_APPLY`. These are powerful team tokens,
 as [documented](../../runbooks/bootstrap-hcp-aws.md). Preserve HCP remote
 execution, disabled auto-apply, AWS phase roles and existing policy gates.
 GitHub receives no AWS credentials or SSH keys. No local apply, direct
 EC2 operation or change to deployment role permissions is in scope.
 
 Use a reviewed Python helper under `scripts/` to enforce scope in both
-start jobs. Neither job calls a test suite, installs manifest dependencies,
+start steps. Neither step calls a test suite, installs manifest dependencies,
 polls CI, checks a success badge or restores a build.
 
 1. Resolve the expected organization and `gptclaw-dev-host` only. Read the
@@ -104,10 +102,10 @@ polls CI, checks a success badge or restores a build.
    Set `android_runner_state=running` and `android_key_rotation=none` only
    for the remote plan. Use a normal, fully refreshed
    [HCP saved plan](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/cli#remote-saved-plans)
-   via `terraform plan -input=false -out="$RUNNER_TEMP/android-start.tfplan"`.
+   via `terraform plan -input=false -out="$RUNNER_TEMP/android-start-$GITHUB_RUN_ID/start.tfplan"`.
    No target, replacement, disabled refresh, variable file or caller flags.
-   Keep the CLI reference private to that job. Verify the HCP run's workspace
-   and input state version against step 1.
+   Keep the CLI reference in a private job directory. Bind the run and
+   its unchanged workspace state to the receipt.
 4. Inspect the [structured plan](https://developer.hashicorp.com/terraform/internals/json-format#plan-representation)
    in memory with `terraform show -json` on the private reference. Use the
    same allowlist at plan and apply. Reject missing, ambiguous, incomplete,
@@ -122,8 +120,8 @@ polls CI, checks a success badge or restores a build.
 
 The [pinned provider](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/internal/service/ec2/ec2_instance_state.go)
 reads EC2 state for the existing ID. Preserve [the runner's](../../infra/dev-host/android-runner.tf)
-`prevent_destroy` and narrow public-IP drift rule. Verify real refresh behavior
-in a protected plan before enabling apply.
+`prevent_destroy` and narrow public-IP drift rule. The third protected plan verified
+the host's observed disk tag refresh and passed the complete plan inspection.
 
 ### Separate project volume observation
 
@@ -151,57 +149,40 @@ difference or incomplete evidence still blocks the operation.
 
 ## Review and apply
 
-Publish a short-lived, non-secret JSON receipt only for an eligible plan.
-Use a pinned upload action with minimal retention. Include the schema version,
-repository, workflow, GitHub run/attempt, main and deployment SHAs, workspace,
-HCP run ID, time and a digest binding the configuration, input state version,
-retained identities and approved change. Treat the receipt as public. Exclude
-plan contents, CLI reference, raw identities, signed URLs and credentials.
+The operator confirms the permitted operation at dispatch. The exact plan
+review is automated for this one job. Ordinary development and federation
+deployments retain their existing reviews and tests.
 
-After reviewing the private HCP plan, the operator dispatches **apply** with
-the GitHub plan run ID and exact `gptclaw-dev-host` confirmation. Require the
-same protected environment and current main. Grant `actions: read` only where
-needed to verify the [originating run](https://docs.github.com/en/rest/actions/workflow-runs)
-and its [artifact](https://docs.github.com/en/rest/actions/artifacts). Require a
-successful first-attempt plan from this repository, workflow, manual event and
-SHA. Verify one bounded receipt and its digest, refuse malformed or duplicate
-entries and never execute downloaded data. Reject the receipt if a later
-start plan supersedes it, workspace state has changed or the plan is older
-than **15 minutes** (proposed review window). No test status enters this decision.
-
-Re-read the [HCP run](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/run)
-and its [plan JSON](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan).
-Verify all bindings and rerun the scope check. Require `planned_and_saved`,
-a confirmable run, unchanged state and all required policies passed without
-overrides. From the protected GitHub job, confirm that exact run once via
-`POST /runs/:run_id/actions/apply`.
-Treat a queued response as pending. Poll for `applied` with a finite deadline,
-then verify the retained identity. On timeout or a lost response, query
-that same run before any further action. Never force-unlock or retry
-an uncertain apply. [HCP discards stale saved plans](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/modes-and-options#saved-plans).
-
-This is a proposed narrow extension of SPEC-001's CLI workflow. The CLI creates
-the remote plan. GitHub confirms it through HCP's run API so no plan file is
-transferred between jobs. The project owner authorized implementation. Prove
-existing token access, saved-plan support and the JSON shape without expanding
-permissions. If unavailable, keep the shortcut disabled and use the tested path.
+1. Issue a receipt only after the full plan passes inspection and the input
+   state remains current. Pass it directly to the next step using a GitHub
+   step output. Bind it to the repository, workflow, dispatch, attempt, SHA,
+   workspace, state, deployed revision, HCP run, configuration, plan, identities,
+   approved change and full plan digest. Publish no artifact or plan file.
+2. With the apply credential, recheck the receipt origin, age, current main,
+   deployment and HCP identity. Verify the saved reference, then inspect
+   the same remote plan again with `terraform show -json`. No second plan
+   is created. Require matching digests and a confirmable
+   [saved HCP run](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/run)
+   in the same workspace. Reject contradictory flags, policy overrides,
+   missing required identities and changed state.
+3. Only then submit `POST /runs/:run_id/actions/apply` once. Poll the same
+   run with a deadline and check the resulting state and runner output.
+   Never resubmit after an uncertain response.
+   [HCP discards stale saved plans](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/modes-and-options#saved-plans).
+   A final cleanup step removes this job's temporary reference.
 
 ## Implementation and rollout
 
-The [workflow](../../.github/workflows/android-runner-start.yml) invokes
-[the entry point](../../scripts/android_start.py) with the standard library
-[HTTPS client](../../scripts/lib/android_start_api.py) and
-[plan checks](../../scripts/lib/android_start_plan.py). The client reads
-the workspace, current state metadata and selected outputs, with no state
-file download. The public receipt expires for review after 15 minutes.
-GitHub retains the archive for one day. Only the start apply and ordinary
-apply jobs need read access to Actions metadata. The helper also refuses an
-ordinary apply overtaken by a state change during the full quality job.
+The [entry point](../../scripts/android_start.py) uses a
+[standard-library client](../../scripts/lib/android_start_api.py) and
+[plan checks](../../scripts/lib/android_start_plan.py). The job has a 15-minute
+deadline. The ordinary apply guard continues to reject a deployment overtaken
+by a newer state during tests. Only the ordinary apply job needs read access
+to GitHub Actions metadata.
 
-The checked-in `APPLY_ENABLED` gate blocks both start apply entry points.
-After the protected plan proves compatibility, change the gate by reviewed
-PR and rerun the plan at the new main SHA. A dispatch input or repository
-variable cannot enable it. See the [operator instructions](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner).
+The one-job draft retains the activation gate pending approval. Its offline
+tests cover the full path with synthetic HCP responses. Live acceptance
+requires a confirmed start and private verification.
 
 ## Operations and recovery
 
