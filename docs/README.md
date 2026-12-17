@@ -350,7 +350,7 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
   [Tasks](051-android-emulator-runner/tasks.md) ·
   [Connect from forge-dev](../runbooks/android-emulator-runner.md#connect-and-verify)
 
-- **053 — Start the Android EC2 instance without running the build (OPS-005), implementation in review:**
+- **053 — Start the Android EC2 instance without running the build (OPS-005), activation pending:**
   [Specification](053-android-runner-start/spec.md) ·
   [Technical design and pipeline analysis](053-android-runner-start/technical-design.md) ·
   [Tasks](053-android-runner-start/tasks.md)

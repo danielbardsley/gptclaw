@@ -11,7 +11,7 @@ REGION = "us-east-1"
 
 
 class Refusal(Exception):
-    """Only fixed, non-sensitive messages may be displayed by the workflow."""
+    """Only fixed messages and validated public labels may reach the workflow."""
 
 
 def require(ok, reason):
@@ -41,25 +41,56 @@ def check_change(entry):
     return change
 
 
-def check_drift(entries, instance_id):
-    # A timer stop can release the ephemeral public IP. Never allow a write to it.
-    allowed = {
-        INSTANCE: {"instance_state", "public_ip", "public_dns", "associate_public_ip_address"},
-        POWER: {"state"},
-    }
+# Only these fields are eligible for a shutdown observation. No writes are
+# allowed to the observed address fields.
+SHUTDOWN_FIELDS = {
+    INSTANCE: {"instance_state", "public_ip", "public_dns", "associate_public_ip_address"},
+    POWER: {"state"},
+}
+
+# Public diagnostics may name only reviewed labels. This set grants no
+# permission to accept a change. Never print object values or nested keys.
+DRIFT_LABELS = SHUTDOWN_FIELDS[INSTANCE] | SHUTDOWN_FIELDS[POWER] | {
+    "id", "instance_id", "region", "arn", "tags", "tags_all", "ami", "user_data_base64",
+    "root_block_device", "ebs_block_device", "volume_id", "network_interface", "private_ip",
+    "private_dns", "security_groups", "vpc_security_group_ids", "metadata_options",
+    "cpu_options", "maintenance_options", "private_dns_name_options", "instance_type",
+    "primary_network_interface", "primary_network_interface_id", "secondary_network_interface",
+    "iam_instance_profile", "subnet_id", "user_data", "volume_tags", "source_dest_check",
+    "policy", "inline_policy", "assume_role_policy", "managed_policy_arns", "thumbprint_list",
+}
+
+
+def check_drift(entries, instance_id, inventory):
+    failures = []
     for entry in entries:
         change = check_change(entry)
-        before, after = change["before"], change["after"]
         address = entry["address"]
-        require(address in allowed and change["actions"] == ["update"]
-                and before["id"] == after["id"] == instance_id,
-                "Unexpected resource drift.")
+        # Inventory comes from checked-in Terraform, never the remote response.
+        require(address in inventory, "Unexpected resource drift outside the deployed inventory.")
+        require(change["actions"] == ["update"], f"Unexpected drift action on {address}.")
+        before, after = change["before"], change["after"]
         diff = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
         field = "state" if address == POWER else "instance_state"
-        require(diff <= allowed[address] and after[field] == "stopped"
-                and before[field] in ("running", "stopped")
-                and not any(after.get(k) for k in diff - {field}),
-                "Drift is outside a routine Android shutdown.")
+        if address not in SHUTDOWN_FIELDS:
+            reason = "outside the Android runner"
+        elif before.get("id") != instance_id or after.get("id") != instance_id:
+            reason = "inconsistent with the retained instance ID"
+        elif (diff <= SHUTDOWN_FIELDS[address] and after.get(field) == "stopped"
+              and before.get(field) in ("running", "stopped")
+              and not any(after.get(k) for k in diff - {field})):
+            continue
+        else:
+            reason = "outside a routine Android shutdown"
+
+        labels = sorted(diff & DRIFT_LABELS)
+        if diff - DRIFT_LABELS:
+            labels.append("unlisted field")
+        fields = ", ".join(labels) or "no visible field difference"
+        failures.append(f"{address} ({fields}) is {reason}.")
+    if failures:
+        raise Refusal("Unexpected resource drift. " + " ".join(failures)
+                      + " Inspect the HCP run before any apply.")
 
 
 def inspect_plan(plan, deployment, runner, inventory, version):
@@ -82,7 +113,7 @@ def inspect_plan(plan, deployment, runner, inventory, version):
             and runner["requested_state"] in ("running", "stopped")
             and runner["automatic_stop"] == "4 hours after boot",
             "Unrecognized Android runner identity.")
-    check_drift(plan.get("resource_drift", []), target)
+    check_drift(plan.get("resource_drift", []), target, inventory)
     resources = {}
     for entry in plan["resource_changes"]:
         address = entry["address"]
