@@ -125,6 +125,30 @@ reads EC2 state for the existing ID. Preserve [the runner's](../../infra/dev-hos
 `prevent_destroy` and narrow public-IP drift rule. Verify real refresh behavior
 in a protected plan before enabling apply.
 
+### Separate project volume observation
+
+The [development host](../../infra/dev-host/compute.tf) has no inline
+`ebs_block_device` configuration. The [pinned provider](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/internal/service/ec2/ec2_instance.go#L2076-L2175)
+also reads the attached volume into that computed field. Its nested `tags`
+can include or omit defaults. The [project volume and attachment](../../infra/dev-host/storage.tf)
+are managed separately. A tag refresh in the host's copy is eligible only
+when the structured plan proves all of the following.
+
+- The host, volume and attachment each have identical before and after
+  values and a `no-op` action. The volume and attachment have no drift.
+- The host observation matches the refreshed host. It shows one retained
+  device before and after. Only `tags` or `tags_all` can differ. Verify
+  host and volume IDs against the unchanged outputs and attachment, the
+  device path, encryption, retention, type, size, key and performance settings.
+- Refreshed `tags_all` matches the volume's full map at the deployed revision.
+  The older copy may differ only in its revision SHA. Both `tags` maps must
+  include the volume's explicit tags and match their respective full maps
+  for every included entry. No tag write is permitted.
+
+Include the verified device observation in the receipt digest and repeat
+the checks at confirmation. A mismatch, additional device, unrecognized
+difference or incomplete evidence still blocks the operation.
+
 ## Review and apply
 
 Publish a short-lived, non-secret JSON receipt only for an eligible plan.
@@ -187,8 +211,9 @@ variable cannot enable it. See the [operator instructions](../../runbooks/androi
   Clean private temporary files on exit. Always summarize the actor, SHAs,
   stage, elapsed times, safe reason and available GitHub/HCP links.
   For drift, report only resource addresses from the checked-in inventory
-  and reviewed top-level field labels. Hide values, unrecognized names and
-  nested keys. Diagnostic labels never authorize changes.
+  and reviewed field labels, including known EBS device attributes.
+  Hide values, unrecognized names and tag keys. Diagnostic labels never
+  authorize changes.
 - From forge-dev follow the [private connection procedure](../../runbooks/android-emulator-runner.md#connect-and-verify).
   Verify saved SSH trust, host identity, active timer and loopback tunnel,
   then `sys.boot_completed=1` on `127.0.0.1:15555`. If unreachable, report

@@ -99,6 +99,16 @@ HCP plan log. It recorded refresh updates on the Android power resource and
 `aws_instance.dev_host`, with just one proposed update to Android power,
 no additions or removals and all 15 outputs unchanged. The log omitted the
 refreshed field names. No receipt was issued and apply was skipped.
-Keep activation blocked until the development host drift can be explained
-and a fresh protected plan verifies the entire start. Use the [runbook](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner)
-and the [offline refusal tests](../../scripts/tests/test_android_start.py).
+
+After [PR #132](https://github.com/danielbardsley/gptclaw/pull/132), the
+[second T5 plan](https://github.com/danielbardsley/gptclaw/actions/runs/49939164081)
+at `9f4200c` identified `aws_instance.dev_host.ebs_block_device`. It issued
+no receipt and skipped apply. This identifies the block only. The nested
+change remains unconfirmed.
+
+On 2026-12-17 the project owner approved checking a
+[verified tag refresh](technical-design.md#separate-project-volume-observation)
+and reporting safe nested field names. [Offline tests](../../scripts/tests/test_android_start.py)
+use synthetic examples. Keep activation blocked pending a fresh
+[protected plan](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner)
+that verifies the actual observation and the entire retained start.
