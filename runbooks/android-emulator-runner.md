@@ -88,6 +88,13 @@ ordinary development deployments.
 5. When everyone has finished, use the [tested stop](#provision-and-startstop)
    with `stopped` and `none`. The start shortcut cannot stop a session.
 
+The provider also reports the separately managed project disk under
+`aws_instance.dev_host.ebs_block_device`. A **verified tag-only refresh**
+means the host's copy passed the [volume and attachment checks](../docs/053-android-runner-start/technical-design.md#separate-project-volume-observation).
+Confirm that the HCP plan proposes no host, disk, attachment or tag edits.
+If a device field or an unverified tag map blocks the plan, keep the
+runner on the tested path and investigate the reported field.
+
 If the summary reports **Unexpected resource drift**, open its HCP run link.
 Compare observed changes outside Terraform with the proposed actions. A
 refresh can detect changes even when the displayed plan proposes only one

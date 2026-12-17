@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from lib import android_start_api as api
-from lib.android_start_plan import Refusal, digest, inspect_plan, require
+from lib.android_start_plan import HOST, Refusal, digest, inspect_plan, require
 
 ROOT = Path(__file__).resolve().parents[1]
 TF_ROOT = ROOT / "infra/dev-host"
@@ -162,9 +162,6 @@ def execute(mode, record):
     if mode == "plan":
         plan_id = int(env["GITHUB_RUN_ID"])
         plan = remote_plan(sha, deployed, org, ws, record)
-        binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
-        config, plan_ref = api.saved_run(record["run"], ws, state, start=binding is not None)
-        created = datetime.now(timezone.utc).isoformat()
     else:
         plan_id = int(env["PLAN_RUN_ID"])
         receipt = api.read_receipt(plan_id, sha)
@@ -173,9 +170,14 @@ def execute(mode, record):
         # Verify HCP workspace and state before reading sensitive plan data.
         config, plan_ref = api.saved_run(record["run"], ws, state, start=True)
         plan = api.hcp(f"runs/{record['run']}/plan/json-output")
-        binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
 
+    binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
     run_id = record["run"]
+    if mode == "plan":
+        if any(entry["address"] == HOST for entry in plan.get("resource_drift", [])):
+            record["project_tags_verified"] = True
+        config, plan_ref = api.saved_run(run_id, ws, state, start=binding is not None)
+        created = datetime.now(timezone.utc).isoformat()
     require(api.current_state(ws)["id"] == state, "State changed since the start plan.")
     if binding is None:
         require(mode == "plan", "An already-running instance cannot be applied.")
@@ -217,6 +219,9 @@ def main(mode):
     except Exception:
         # Exception text may include plan data, signed URLs or credentials.
         result = "Cannot verify deployment metadata, checkout or Terraform result."
+    if record.get("project_tags_verified"):
+        result = ("Verified a tag-only refresh of aws_instance.dev_host.ebs_block_device. "
+                  "No host, volume or attachment changes proposed. " + result)
     if not success:
         if record.get("submitted"):
             result += " Check this run in HCP. Do not retry an uncertain start."

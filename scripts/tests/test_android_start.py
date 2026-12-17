@@ -71,6 +71,40 @@ def fixture(state="stopped", runner=RUNNER_OUTPUT):
     }
 
 
+PROJECTS = "aws_ebs_volume.projects"
+ATTACHMENT = "aws_volume_attachment.projects"
+PROJECT_INVENTORY = INVENTORY | {PROJECTS, ATTACHMENT}
+DEV_ID = "i-22222222222222222"
+VOLUME_ID = "vol-33333333333333333"
+
+
+def project_plan():
+    # Synthetic shape of a timer stop and the instance's cached EBS tag view.
+    # The protected trial identified the block, not the nested difference.
+    plan = fixture(runner=dict(RUNNER_OUTPUT, requested_state="running"))
+    tags = {"Name": CANARY, "GptClawBackup": "development-projects"}
+    full = dict(tags, DeploymentRevision=DEPLOYED, ManagedBy="Terraform")
+    volume = {"id": VOLUME_ID, "tags": tags, "tags_all": full, "region": "us-east-1",
+              "size": 80, "type": "gp3", "encrypted": True, "kms_key_id": CANARY,
+              "iops": 3000, "throughput": 125}
+    attachment = {"instance_id": DEV_ID, "volume_id": VOLUME_ID, "device_name": "/dev/sdf",
+                  "force_detach": False}
+    disk = {"volume_id": VOLUME_ID, "device_name": "/dev/sdf", "delete_on_termination": False,
+            "volume_size": 80, "volume_type": "gp3", "encrypted": True, "kms_key_id": CANARY,
+            "iops": 3000, "throughput": 125, "tags": dict(tags), "tags_all": dict(full)}
+    host = {"id": DEV_ID, "region": "us-east-1", "ebs_block_device": [disk]}
+    old = copy.deepcopy(host)
+    old["ebs_block_device"][0]["tags_all"]["DeploymentRevision"] = "c" * 40
+    plan["resource_changes"][2:] = [resource(HOST, host, host), resource(PROJECTS, volume, volume),
+                                    resource(ATTACHMENT, attachment, attachment)]
+    plan["output_changes"].update(instance_id=change(DEV_ID, DEV_ID),
+                                  data_volume_id=change(VOLUME_ID, VOLUME_ID))
+    stopped = plan["resource_changes"][1]["change"]["before"]
+    plan["resource_drift"] = [resource(POWER, dict(stopped, state="running"), stopped),
+                              resource(HOST, old, host)]
+    return plan
+
+
 class WorkflowTests(unittest.TestCase):
     @staticmethod
     def workflow(name):
@@ -386,6 +420,96 @@ class DispatchTests(unittest.TestCase):
         self.status = "planned_and_finished"
         self.assertIn("Already running", start.execute("plan", {}))
         self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(self.submissions)
+
+    def use_project_volume(self):
+        start.source_inventory.return_value = PROJECT_INVENTORY
+        self.runner["requested_state"] = "running"
+        self.plan = project_plan()
+
+    def test_project_tag_refresh_with_timer_stop_has_a_safe_summary(self):
+        self.use_project_volume()
+        with patch("sys.stdout", new_callable=io.StringIO) as log:
+            self.assertEqual(start.main("plan"), 0)
+        summary = (self.folder / "summary").read_text()
+        self.assertIn("Verified a tag-only refresh", summary)
+        self.assertIn("Only Android stopped", summary)
+        public = log.getvalue() + summary + (self.folder / api.RECEIPT).read_text()
+        for private in (CANARY, VOLUME_ID, DEV_ID, TARGET, "c" * 40):
+            self.assertNotIn(private, public)
+        self.assertFalse(self.submissions)
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_project_default_tag_projection_and_exact_receipt(self):
+        self.use_project_volume()
+        old = self.plan["resource_drift"][1]["change"]["before"]["ebs_block_device"][0]
+        old["tags_all"]["DeploymentRevision"] = DEPLOYED
+        old["tags"] = dict(old["tags_all"])
+        self.prepare_apply()
+        old["tags"].pop("ManagedBy")  # Another valid projection, different receipt.
+        with self.assertRaisesRegex(Refusal, "receipt"):
+            start.execute("apply", {})
+        self.assertFalse(self.submissions)
+        old["tags"] = dict(old["tags_all"])
+        self.assertIn("HCP applied", start.execute("apply", {}))
+        self.assertEqual(len(self.submissions), 1)
+
+    def test_non_tag_device_drift_or_untrusted_field_never_issues_receipt(self):
+        for key, value in (("volume_id", CANARY), ("device_name", CANARY), ("encrypted", False),
+                           ("volume_size", 40), ("kms_key_id", "other"), ("iops", 1000),
+                           ("throughput", 250), ("volume_type", "gp2"), ("snapshot_id", CANARY),
+                           ("delete_on_termination", True), (CANARY, CANARY)):
+            with self.subTest(field=key):
+                self.use_project_volume()
+                self.plan["resource_drift"][1]["change"]["before"]["ebs_block_device"][0][key] = value
+                with self.assertRaisesRegex(Refusal, "non-tag drift") as refusal:
+                    start.execute("plan", {})
+                reason = str(refusal.exception)
+                self.assertIn(key if key != CANARY else "unlisted field", reason)
+                self.assertNotIn(CANARY, reason)
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(self.submissions)
+
+    @patch.object(start, "APPLY_ENABLED", True)
+    def test_project_mismatch_or_real_writes_block_confirmation(self):
+        def set_noop(change, **values):
+            for side in ("before", "after"):
+                change[side].update(values)
+
+        self.use_project_volume()
+        self.prepare_apply()
+        for mutation in (
+            lambda p, d, h, v, a: d["before"]["ebs_block_device"].clear(),
+            lambda p, d, h, v, a: d["after"]["ebs_block_device"].append({}),
+            lambda p, d, h, v, a: d["before"].update(id=TARGET),
+            lambda p, d, h, v, a: d["before"]["ebs_block_device"][0]["tags_all"].update(Name="other"),
+            lambda p, d, h, v, a: d["before"]["ebs_block_device"][0]["tags"].update(extra=CANARY),
+            lambda p, d, h, v, a: d["before"]["ebs_block_device"][0].pop("tags_all"),
+            lambda p, d, h, v, a: d.update(after_unknown={"ebs_block_device": [True]}),
+            lambda p, d, h, v, a: p["resource_drift"].append(copy.deepcopy(p["resource_drift"][1])),
+            lambda p, d, h, v, a: p["resource_drift"].append(resource(PROJECTS, {}, v["before"])),
+            lambda p, d, h, v, a: p["output_changes"].pop("data_volume_id"),
+            lambda p, d, h, v, a: p["output_changes"].update(instance_id=change(TARGET, TARGET)),
+            lambda p, d, h, v, a: h.update(actions=["update"]),
+            lambda p, d, h, v, a: v.update(actions=["update"]),
+            lambda p, d, h, v, a: a.update(actions=["delete", "create"]),
+            lambda p, d, h, v, a: set_noop(a, force_detach=True),
+            lambda p, d, h, v, a: set_noop(a, instance_id=TARGET),
+            lambda p, d, h, v, a: set_noop(a, device_name=CANARY),
+            lambda p, d, h, v, a: set_noop(v, encrypted=False),
+            lambda p, d, h, v, a: set_noop(v, id=CANARY),
+            lambda p, d, h, v, a: set_noop(v, size=40),
+            lambda p, d, h, v, a: set_noop(v, tags_all=dict(v["before"]["tags_all"], DeploymentRevision=SHA)),
+            lambda p, d, h, v, a: v["after"]["tags"].update(Name="other"),
+            lambda p, d, h, v, a: d["before"]["ebs_block_device"][0]["tags_all"].update(DeploymentRevision=CANARY),
+        ):
+            with self.subTest(line=mutation.__code__.co_firstlineno):
+                self.plan = project_plan()
+                mutation(self.plan, self.plan["resource_drift"][1]["change"],
+                         *(e["change"] for e in self.plan["resource_changes"][2:]))
+                with self.assertRaises(Refusal) as refusal:
+                    start.execute("apply", {})
+                self.assertNotIn(CANARY, str(refusal.exception))
         self.assertFalse(self.submissions)
 
     def test_timer_stop_and_dev_host_drift_with_only_one_proposed_update(self):
