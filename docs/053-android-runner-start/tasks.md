@@ -121,3 +121,11 @@ supersedes the two-dispatch design for Android starts only. Keep the
 same protected path, exact confirmation, receipt and double inspection.
 T5 remains open for activation and the first verified live start. Follow
 the [runbook](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner).
+
+Local verification of the single-job draft on 2026-12-17 passed all 27
+focused Android start tests and the full repository checker (1,068 tests
+across 57 suites, including the focused tests). The workflow passed schema
+validation and the changed documents passed relative-link review. The
+synthetic confirmation tests exercise the enabled path in isolation.
+The development and federation workflows and Terraform files are unchanged.
+Live activation, the protected start and private readiness checks remain open.
