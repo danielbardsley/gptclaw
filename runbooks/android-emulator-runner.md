@@ -54,9 +54,6 @@ timer is a backstop, not completion evidence.
 
 ## Start the retained Android runner
 
-**Activation pending.** Use the [tested workflow](#provision-and-startstop)
-until the single-job start is enabled.
-
 1. Check that the shared runner is available for your session. Open
    [Start Android runner](https://github.com/danielbardsley/gptclaw/actions/workflows/android-runner-start.yml)
    and choose **Run workflow** on `main`.

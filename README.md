@@ -105,9 +105,9 @@ Merging a PR does not deploy infrastructure. Plans and applies use protected
 manual GitHub Actions workflows with HCP remote execution:
 
 - [Start Android runner](.github/workflows/android-runner-start.yml) uses the same
-  development workspace. The single manual job checks the saved plan
-  and starts only the retained runner. The shutdown timer runs from boot.
-  **Activation pending.** Follow the
+  development workspace. One manual job checks and applies a start-only
+  plan without running the build. Shutdown is scheduled four hours after
+  boot. Follow the
   [start procedure](runbooks/android-emulator-runner.md#start-the-retained-android-runner).
 - [Development host workflow](.github/workflows/terraform-dev-host.yml), workspace `gptclaw-dev-host`.
 - [Account federation workflow](.github/workflows/terraform-tailscale-federation.yml), workspace `gptclaw-tailscale-federation`.

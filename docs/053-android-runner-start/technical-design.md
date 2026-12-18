@@ -1,6 +1,6 @@
 # SPEC-053 technical design — Start the retained Android runner
 
-**Activation pending · OPS-005 · 2026-12-16 · Owner — project owner**
+**Live verification pending · OPS-005 · 2026-12-18 · Owner — project owner**
 
 [Specification](spec.md) · [Tasks](tasks.md) ·
 [Host pipeline contract](../001-bootstrap-remote-development-host/spec.md) ·
@@ -180,9 +180,10 @@ deadline. The ordinary apply guard continues to reject a deployment overtaken
 by a newer state during tests. Only the ordinary apply job needs read access
 to GitHub Actions metadata.
 
-The one-job draft retains the activation gate pending approval. Its offline
-tests cover the full path with synthetic HCP responses. Live acceptance
-requires a confirmed start and private verification.
+The project owner approved the one-job start on 2026-12-18. A reviewed
+change can suspend confirmation by setting `APPLY_ENABLED` to `False`.
+Offline tests use synthetic HCP responses. Live acceptance requires a
+confirmed start and private verification.
 
 ## Operations and recovery
 

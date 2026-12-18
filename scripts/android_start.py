@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TF_ROOT = ROOT / "infra/dev-host"
 VERSION = (TF_ROOT / ".terraform-version").read_text().strip()
 
-# SPEC-053 T5: change only by reviewed code after a protected compatibility plan.
-APPLY_ENABLED = False
+# SPEC-053: only reviewed code can enable or suspend the manual start.
+APPLY_ENABLED = True
 REVIEW_SECONDS = 15 * 60
 
 
@@ -48,7 +48,7 @@ def authorize(mode):
         require(env.get("APPLY_CONFIRMATION") == api.WORKSPACE,
                 "Enter gptclaw-dev-host to confirm the Android start.")
         if mode == "apply":
-            require(APPLY_ENABLED, "Start apply is disabled pending reviewed activation.")
+            require(APPLY_ENABLED, "Android starts are disabled by the current revision.")
     current_main(env["GITHUB_SHA"])
 
 

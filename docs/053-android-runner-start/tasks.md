@@ -1,6 +1,6 @@
 # SPEC-053 tasks — Start the Android runner
 
-**Activation pending · OPS-005 · 2026-12-16 · Owner — project owner**
+**Live verification pending · OPS-005 · 2026-12-18 · Owner — project owner**
 
 [Specification](spec.md) · [Technical design and traceability](technical-design.md)
 
@@ -119,7 +119,7 @@ does not identify the missing field or operation. No apply was submitted.
 The project owner requested a single manual start on 2026-12-17. This
 supersedes the two-dispatch design for Android starts only. Keep the
 same protected path, exact confirmation, receipt and double inspection.
-T5 remains open for activation and the first verified live start. Follow
+T5 remains open for the first verified live start. Follow
 the [runbook](../../runbooks/android-emulator-runner.md#start-the-retained-android-runner).
 
 Local verification of the single-job draft on 2026-12-17 passed all 27
@@ -128,4 +128,9 @@ across 57 suites, including the focused tests). The workflow passed schema
 validation and the changed documents passed relative-link review. The
 synthetic confirmation tests exercise the enabled path in isolation.
 The development and federation workflows and Terraform files are unchanged.
-Live activation, the protected start and private readiness checks remain open.
+
+On 2026-12-18 the project owner approved enabling the manual start and
+merging after both Terraform checks pass. All 28 focused tests passed
+with the committed activation setting, including a rollback test that
+suspends starts. The project owner chooses when to dispatch the first
+start. The protected start and private readiness checks remain open.

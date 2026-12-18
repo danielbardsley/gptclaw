@@ -21,8 +21,8 @@ workflow is separate from the ordinary development and federation pipelines.
    from forge-dev. The shutdown timer runs from boot and allows four hours.
 
 The [protected trials](tasks.md#handover) explain why this revision replaces
-the two manual dispatches in the original design. Activation and live
-acceptance remain pending.
+the two manual dispatches in the original design. The project owner
+approved activation on 2026-12-18. Live acceptance remains pending.
 
 ## Why a separate start action
 

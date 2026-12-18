@@ -374,7 +374,12 @@ class DispatchTests(unittest.TestCase):
         self.http.assert_not_called()
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
+    def test_suspending_starts_blocks_even_a_verified_plan(self):
+        self.prepare_apply()
+        with patch.object(start, "APPLY_ENABLED", False), self.assertRaisesRegex(Refusal, "disabled"):
+            start.execute("apply", {})
+        self.assertFalse(self.submissions)
+
     def test_one_job_confirms_only_the_inspected_run_and_reconciles_a_lost_response(self):
         self.prepare_apply()
         self.assertIn("HCP applied", start.execute("apply", {}))
@@ -385,7 +390,6 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(start.main("cleanup"), 0)
         self.assertFalse(self.reference.exists())
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_bad_dispatch_receipt_plan_or_provenance_cannot_apply(self):
         self.prepare_apply()
         for field, value in (("GITHUB_REF", "refs/tags/main"), ("GITHUB_RUN_ATTEMPT", "2"),
@@ -410,7 +414,6 @@ class DispatchTests(unittest.TestCase):
             start.execute("apply", {})
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_missing_or_substituted_reference_and_altered_plan_are_refused(self):
         self.prepare_apply()
         self.plan["timestamp"] = CANARY
@@ -425,7 +428,6 @@ class DispatchTests(unittest.TestCase):
             start.execute("apply", {})
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_saved_plan_without_optional_metadata_and_conflicting_modes(self):
         self.sparse_run = True
         self.prepare_apply()
@@ -480,7 +482,6 @@ class DispatchTests(unittest.TestCase):
             self.assertNotIn(private, public)
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_project_default_tag_projection_and_exact_receipt(self):
         self.use_project_volume()
         old = self.plan["resource_drift"][1]["change"]["before"]["ebs_block_device"][0]
@@ -514,7 +515,6 @@ class DispatchTests(unittest.TestCase):
         self.assertFalse(list(self.folder.iterdir()))
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_project_mismatch_or_real_writes_block_confirmation(self):
         def set_noop(change, **values):
             for side in ("before", "after"):
@@ -595,7 +595,6 @@ class DispatchTests(unittest.TestCase):
         self.assertFalse((self.folder / "outputs").exists())
         self.assertFalse(self.submissions)
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_drift_refusals_distinguish_untrusted_address_action_and_identity(self):
         self.prepare_apply()
         for entry, reason in (
@@ -620,7 +619,6 @@ class DispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(Refusal, "during checks"):
             start.execute("guard-ordinary-apply", {})
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_state_outputs_can_lag_the_apply(self):
         self.prepare_apply()
         original = api.current_state
@@ -637,7 +635,6 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(len(self.submissions), 1)
         self.assertEqual(pending, [])
 
-    @patch.object(start, "APPLY_ENABLED", True)
     def test_unresolved_confirmation_has_deadline_and_no_resubmission(self):
         self.prepare_apply()
         with patch.object(api, "confirm_run", side_effect=TimeoutError) as submit, \
