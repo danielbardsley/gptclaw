@@ -7,22 +7,22 @@
 
 ## What changes for the operator
 
-The [Start Android runner](../../.github/workflows/android-runner-start.yml) workflow has two manual steps. Neither
-runs or waits for tests.
+The project owner requested one manual Android start job on 2026-12-17.
+The [Start Android runner](../../.github/workflows/android-runner-start.yml)
+workflow is separate from the ordinary development and federation pipelines.
 
-1. On current `main`, run **plan**. Review the linked HCP Terraform plan for
-   `forge-android-01`. If the instance is already running, skip apply and go
-   straight to [private verification](../../runbooks/android-emulator-runner.md#connect-and-verify).
-2. If the only change is starting the stopped instance, run **apply** with
-   the plan's GitHub run ID and the existing `gptclaw-dev-host` confirmation.
-   Verify Android readiness from forge-dev after the start succeeds.
+1. On current `main`, enter `gptclaw-dev-host` and select **Run workflow**.
+   This confirms only a start of the existing `forge-android-01` instance.
+2. The job checks the exact HCP plan twice and submits that saved run only
+   for an in-place transition from stopped to running. A running instance
+   keeps its original shutdown time. No test, second dispatch or operator
+   plan ID is involved.
+3. [Verify Android readiness](../../runbooks/android-emulator-runner.md#connect-and-verify)
+   from forge-dev. The shutdown timer runs from boot and allows four hours.
 
-This exception covers **starting the existing instance only**. The project
-owner approved the scope and requested implementation on 2026-12-16.
-Apply remains disabled until the protected trial and reviewed activation.
-[PR #131](https://github.com/danielbardsley/gptclaw/pull/131) merged.
-The [first protected plan](tasks.md#handover) stopped on unexpected drift.
-Live start and acceptance remain pending.
+The [protected trials](tasks.md#handover) explain why this revision replaces
+the two manual dispatches in the original design. The project owner
+approved activation on 2026-12-18. Live acceptance remains pending.
 
 ## Why a separate start action
 
@@ -36,7 +36,7 @@ the delay and the scope check.
 
 | Requested action | Route | Tests before remote work |
 |---|---|---|
-| Plan a start of the retained runner, then apply that reviewed start | New **Start Android runner** workflow | None in either dispatch |
+| Start the retained runner | **Start Android runner** checks and confirms one saved plan | None |
 | Already running | Same start plan, report current state and finish | None, no apply |
 | Stop the runner, stage or retire a key, provision, replace or repair | Existing development host workflow and applicable operating approvals | Full quality job must pass before each plan and apply |
 | Any other development host operation, including an ordinary dispatch with `running` and `none` | Existing development host workflow | Full quality job must pass before each plan and apply |
@@ -45,9 +45,9 @@ the delay and the scope check.
 
 ## Requirements
 
-- **R1** — Make the two start dispatches independent of every test job, test
-  result, cache and build artifact. They must work with CI absent, pending or
-  failed. Keep setup, authentication, plan review and scope enforcement. Do
+- **R1** — Keep the single start job independent of every test job, test
+  result, cache and build artifact. It must work with CI absent, pending or
+  failed. Keep setup, authentication and automated plan verification. Do
   not expose a general skip switch, instance selector or Terraform arguments.
 - **R2** — Permit only an in-place `stopped` → `running` update of
   `aws_ec2_instance_state.android_runner` for the same retained EC2 instance
@@ -57,8 +57,9 @@ the delay and the scope check.
   the operator to the tested workflow. Never retry there automatically.
 - **R3** — Preserve committed code → GitHub Actions → HCP Terraform → AWS,
   current `main`, protected `development`, separate phase credentials, exact
-  apply confirmation and applicable reviewer gates. Apply only the reviewed
-  start plan. Refuse stale, mismatched, superseded or replayed requests.
+  apply confirmation and applicable reviewer gates. Apply only the saved
+  plan verified by this job, without a separate human plan review for this
+  operation. Refuse stale, mismatched, superseded or replayed requests.
   Serialize remote work with ordinary development host operations, while
   keeping their tests outside the deployment lock.
 - **R4** — Preserve the full test prerequisites for every other Terraform
@@ -74,11 +75,11 @@ the delay and the scope check.
 
 | ID | Observable result and evidence | Requirements |
 |---|---|---|
-| AC1 | Workflow dependency tests show no test invocation, prerequisite or result lookup for either start dispatch. A protected trial proceeds while unrelated CI runs. Record both job timelines. Proposed target is under five minutes combined execution for an uncontended start, including HCP execution. Report queues, human review and boot time separately. | R1, R3, R5 |
+| AC1 | Workflow dependency tests show no test invocation, prerequisite or result lookup for the start job. A protected trial proceeds while unrelated CI runs. Record both job timelines. Proposed target is under five minutes execution for an uncontended start, including HCP execution. Report queues, human review and boot time separately. | R1, R3, R5 |
 | AC2 | Synthetic plan fixtures accept only the exact transition or a verified already-running result. Missing or changed identity, a tag-only side effect, rotation, stop, replacement, unrelated update or indeterminate plan produces zero apply requests. | R2 |
 | AC3 | Wrong ref, stale revision, invalid confirmation, expired or foreign plan, changed state, replay and competing dispatches cannot produce an unauthorized or overlapping apply. Record negative fixtures and protected run provenance. | R2, R3 |
 | AC4 | CI exercises the routing table. A failing or skipped quality job blocks plan and apply in both existing workflows, including ordinary `running` requests. Start workflow edits trigger full CI. PRs and pushes cannot reach protected credentials. | R1, R4 |
-| AC5 | From stopped, a reviewed start shows one managed update, unchanged instance and disk, no unrelated changes and no tests. Verify strict private SSH from forge-dev, the active timer, selected-device Android boot and retained synthetic data. A second start reports already running without a reboot or timer reset. Finish through the tested stop procedure when the session is free. | R2, R4, R5 |
+| AC5 | From stopped, a confirmed start shows one managed update, unchanged instance and disk, no unrelated changes and no tests. Verify strict private SSH from forge-dev, the active timer, selected-device Android boot and retained synthetic data. A second start reports already running without a reboot or timer reset. Finish through the tested stop procedure when the session is free. | R2, R4, R5 |
 | AC6 | A simulated lost response is reconciled by run ID without a second apply. Inspect sanitized success and failure summaries, demonstrate fallback to the tested route, and verify that reverting the workflow needs no state migration. | R3, R5 |
 
 The first live milestone is one authorized stopped-to-running transition

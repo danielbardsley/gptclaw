@@ -26,7 +26,7 @@ Before a session, read the project's local steering and Android skill, verify th
 runner's current reachability and the exact APK/source/package/signing identity,
 and select serial `127.0.0.1:15555` only after verifying its tunnel endpoint.
 Historical Android boot evidence is not current readiness. If stopped, use the
-protected state plan/apply procedure below within the authorized test scope;
+[manual start procedure](#start-the-retained-android-runner) within the authorized test scope;
 require no replacement/destruction or unrelated changes. Do not use direct EC2
 start/stop, remove guards or repair the host to bypass a failure.
 
@@ -54,39 +54,21 @@ timer is a backstop, not completion evidence.
 
 ## Start the retained Android runner
 
-**Rollout status — plan only.** Use the
-[tested workflow](#provision-and-startstop) for an actual start until the
-[protected trial](../docs/053-android-runner-start/tasks.md#protected-trial-and-acceptance)
-verifies compatibility and a reviewed change enables apply.
-
-Coordinate the shared test session first. Do not interrupt another user's
-session. For the existing runner only, open **Actions → Start Android runner**
-on current **main**. Both operations require the protected `development`
-environment. Neither waits for CI. Remote operations share one lock with
-ordinary development deployments.
-
-1. Select **plan** and leave both apply fields empty. Keep the GitHub run ID
-   and open the HCP plan from the summary. If already running, skip apply
-   and [verify the private connection](#connect-and-verify). This does not
-   reset the four-hour shutdown timer.
-2. Require exactly one managed update to
-   `aws_ec2_instance_state.android_runner` from stopped to running. Verify
-   unchanged instance and encrypted disk, no key handoff and no unrelated
-   updates. The requested state output can already say running after an
-   automatic stop. The deployment SHA stays fixed to avoid retagging.
-3. **Once enabled**, choose **apply** in a new dispatch within 15 minutes.
-   Enter the reviewed plan's numeric GitHub run ID and `gptclaw-dev-host`.
-   Approve the environment when required. Only this reviewed HCP saved run
-   can be confirmed. Do not apply it in the HCP UI. Replan if main or state
-   changed, a newer plan exists, or the review window expired.
-4. Wait for the HCP result. A queued request is still pending. On interruption
-   or timeout, inspect that run before any new operation. Never force-unlock
-   or submit a second apply to resolve uncertainty. Record only sanitized
-   results and links. Verify the retained host, active stop timer, strict
-   private SSH and selected-device boot from forge-dev. Preserve the disk
-   if the emulator is unavailable.
-5. When everyone has finished, use the [tested stop](#provision-and-startstop)
-   with `stopped` and `none`. The start shortcut cannot stop a session.
+1. Check that the shared runner is available for your session. Open
+   [Start Android runner](https://github.com/danielbardsley/gptclaw/actions/workflows/android-runner-start.yml)
+   and choose **Run workflow** on `main`.
+2. Enter `gptclaw-dev-host` and confirm. Approve the development environment
+   if prompted. The job checks and applies only a verified start of the
+   existing instance. There is no test wait, plan ID or second dispatch.
+3. Wait for completion, then [verify the private connection](#connect-and-verify),
+   the active shutdown timer and Android boot from forge-dev. The timer
+   schedules shutdown four hours after boot. If the instance is already
+   running, the job finishes without restarting it or extending its timer.
+4. If a run times out or its outcome is uncertain, check the linked HCP
+   run before doing anything else. Never force-unlock, confirm a refused
+   run in HCP or resubmit an uncertain start.
+5. To finish early once everyone is done, use the
+   [tested stop](#provision-and-startstop) with `stopped` and `none`.
 
 The provider also reports the separately managed project disk under
 `aws_instance.dev_host.ebs_block_device`. A **verified tag-only refresh**
@@ -100,7 +82,7 @@ Compare observed changes outside Terraform with the proposed actions. A
 refresh can detect changes even when the displayed plan proposes only one
 update. Share only public resource addresses and field names for diagnosis.
 Keep values, IDs and plan files private. Never confirm a refused run.
-After resolving the cause, dispatch a new plan from current `main`.
+After resolving the cause, use a fresh start from current `main`.
 
 If deployment files changed, the plan is mixed, an identity differs, or HCP
 cannot prove scope, investigate before using the normal tested workflow.

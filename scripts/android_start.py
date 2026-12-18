@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 from lib import android_start_api as api
@@ -19,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TF_ROOT = ROOT / "infra/dev-host"
 VERSION = (TF_ROOT / ".terraform-version").read_text().strip()
 
-# SPEC-053 T5: change only by reviewed code after a protected compatibility plan.
-APPLY_ENABLED = False
+# SPEC-053: only reviewed code can enable or suspend the manual start.
+APPLY_ENABLED = True
 REVIEW_SECONDS = 15 * 60
 
 
@@ -45,16 +44,11 @@ def authorize(mode):
             and re.fullmatch("[1-9][0-9]{0,19}", env["GITHUB_RUN_ID"]),
             "Only a manual dispatch of the reviewed main workflow is allowed.")
     if not ordinary:
-        require(env["GITHUB_RUN_ATTEMPT"] == "1" and env["START_OPERATION"] == mode,
-                "Invalid operation or rerun. Create a fresh dispatch.")
-        plan_id, confirmation = env["PLAN_RUN_ID"], env["APPLY_CONFIRMATION"]
-        if mode == "plan":
-            require(not plan_id and not confirmation, "Leave apply fields empty for a plan.")
-        else:
-            require(mode == "apply" and re.fullmatch("[1-9][0-9]{0,19}", plan_id)
-                    and confirmation == api.WORKSPACE,
-                    "Supply the reviewed GitHub plan run ID and exact confirmation.")
-            require(APPLY_ENABLED, "Start apply is disabled pending protected plan verification (SPEC-053 T5).")
+        require(env["GITHUB_RUN_ATTEMPT"] == "1", "Dispatch a fresh start instead of rerunning a job.")
+        require(env.get("APPLY_CONFIRMATION") == api.WORKSPACE,
+                "Enter gptclaw-dev-host to confirm the Android start.")
+        if mode == "apply":
+            require(APPLY_ENABLED, "Android starts are disabled by the current revision.")
     current_main(env["GITHUB_SHA"])
 
 
@@ -74,31 +68,45 @@ def source_inventory(sha, deployed):
             for kind, name in re.findall(r'^resource "(\w+)" "(\w+)" \{', path.read_text(), re.M)}
 
 
-def remote_plan(sha, deployed, org, ws, record):
+def plan_reference(job):
+    return Path(os.environ["RUNNER_TEMP"]) / ("android-start-" + job) / "start.tfplan"
+
+
+def remote_plan(sha, deployed, org, ws, record, bookmark, receipt):
+    # HCP retains the actual plan. Only its small reference lives between
+    # steps on this runner. Each step gets a fresh CLI home and its own token.
     with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
-        bookmark = Path(tmp) / "start.tfplan"
         env = {"PATH": os.environ["PATH"], "HOME": tmp, "TF_DATA_DIR": tmp + "/data",
                "TF_CLOUD_ORGANIZATION": org, "TF_WORKSPACE": api.WORKSPACE,
                "TF_TOKEN_app_terraform_io": os.environ["HCP_TOKEN"], "TF_INPUT": "false",
                "TF_IN_AUTOMATION": "true", "CHECKPOINT_DISABLE": "1"}
 
         def terraform(*args, **inputs):
+            record["stage"] = "terraform " + args[0]
             return subprocess.run(["terraform", *args], cwd=TF_ROOT, env={**env, **inputs},
                                   capture_output=True, check=True, timeout=420).stdout
 
         terraform("init", "-input=false", "-lockfile=readonly")
-        require(api.workspace(org, VERSION) == ws, "Workspace changed during initialization.")
-        api.require_idle(ws)
-        current_main(sha)
-        terraform("plan", "-input=false", "-out=" + str(bookmark),
-                  TF_VAR_android_runner_state="running", TF_VAR_android_key_rotation="none",
-                  TF_VAR_deployment_revision=deployed)
-        require(bookmark.stat().st_size < 1024, "Not an HCP saved plan reference.")
+        if receipt is None:
+            require(api.workspace(org, VERSION) == ws, "Workspace changed during initialization.")
+            api.require_idle(ws)
+            current_main(sha)
+            bookmark.parent.mkdir(mode=0o700)
+            terraform("plan", "-input=false", "-out=" + str(bookmark),
+                      TF_VAR_android_runner_state="running", TF_VAR_android_key_rotation="none",
+                      TF_VAR_deployment_revision=deployed)
+        record["stage"] = "saved plan reference"
+        require(not bookmark.parent.is_symlink() and bookmark.is_file()
+                and not bookmark.is_symlink() and bookmark.stat().st_size < 1024,
+                "Missing or invalid HCP saved plan reference.")
         ref = api.parse(bookmark.read_bytes())
+        reference = digest(ref)
+        if receipt is not None:
+            require(reference == receipt.get("reference"), "Saved plan reference changed between steps.")
         require(ref["remote_plan_format"] == 1 and ref["hostname"] == "app.terraform.io",
                 "Unexpected plan location.")
         record["run"] = api.resource_id(ref["run_id"], "run")
-        return api.parse(terraform("show", "-json", str(bookmark)))
+        return api.parse(terraform("show", "-json", str(bookmark))), reference
 
 
 def guard_ordinary(mode, ws):
@@ -116,15 +124,12 @@ def submit_once(run_id, ws, deployed, runner):
     # this run afterwards. HCP, not a local retry loop, owns the transition.
     try:
         api.confirm_run(run_id)
-    except (OSError, http.client.HTTPException, Refusal):
+    except (OSError, http.client.HTTPException):
         pass
     deadline = time.monotonic() + 420
     while time.monotonic() < deadline:
         try:
-            run = api.hcp("runs/" + run_id)["data"]
-            require(run["id"] == run_id and api.relationship(run, "workspace", "ws") == ws,
-                    "Unexpected HCP response while reconciling the start.")
-            status = run["attributes"]["status"]
+            status = api.checked_run(run_id, ws)["attributes"]["status"]
             if status == "applied":
                 state = api.current_state(ws)
                 if api.relationship(state, "run", "run") == run_id:
@@ -132,7 +137,8 @@ def submit_once(run_id, ws, deployed, runner):
                     require(state_id == state["id"] and deployed == rev
                             and current == dict(runner, requested_state="running"),
                             "Applied run needs retained identity verification.")
-                    return "HCP applied the retained start. Verify private SSH, timer and Android boot from forge-dev."
+                    return ("HCP applied the Android start. Shutdown is scheduled four hours after boot. "
+                            "Verify Android readiness from forge-dev.")
             else:
                 require(status in ("confirmed", "apply_queued", "applying", "planned_and_saved"),
                         "Start did not complete. Review this HCP run before another operation.")
@@ -143,71 +149,83 @@ def submit_once(run_id, ws, deployed, runner):
 
 
 def execute(mode, record):
-    operation = mode.removeprefix("preflight-")
-    require(operation in ("plan", "apply", "guard-ordinary-plan", "guard-ordinary-apply"),
+    require(mode in ("preflight", "plan", "apply", "guard-ordinary-plan", "guard-ordinary-apply"),
             "Invalid workflow operation.")
-    authorize(operation)
-    if mode.startswith("preflight-"):
-        return "Dispatch authorized."
+    record["stage"] = "dispatch verification"
+    authorize(mode)
+    if mode == "preflight":
+        return "Start authorized."
     env = os.environ
     sha, org = env["GITHUB_SHA"], env["TF_CLOUD_ORGANIZATION"]
+    record["stage"] = "workspace verification"
     ws = api.workspace(org, VERSION)
     api.require_idle(ws)
     if mode.startswith("guard-ordinary-"):
         return guard_ordinary(mode, ws)
 
+    record["stage"] = "deployment lookup"
     state, deployed, runner = api.deployment(ws)
+    record["stage"] = "deployed configuration check"
     inventory = source_inventory(sha, deployed)
     record["deployed"] = deployed
-    if mode == "plan":
-        plan_id = int(env["GITHUB_RUN_ID"])
-        plan = remote_plan(sha, deployed, org, ws, record)
-    else:
-        plan_id = int(env["PLAN_RUN_ID"])
-        receipt = api.read_receipt(plan_id, sha)
-        created = receipt["created_at"]
-        record["run"] = api.resource_id(receipt["hcp_run"], "run")
-        # Verify HCP workspace and state before reading sensitive plan data.
-        config, plan_ref = api.saved_run(record["run"], ws, state, start=True)
-        plan = api.hcp(f"runs/{record['run']}/plan/json-output")
 
+    # The receipt is passed directly to the next step. No public artifact,
+    # operator-supplied run ID or separate workflow dispatch.
+    job = env["GITHUB_RUN_ID"]
+    receipt = None
+    if mode == "apply":
+        record["stage"] = "start receipt"
+        receipt = api.parse(env.get("START_RECEIPT") or "{}")
+        require(receipt.get("job") == job and receipt.get("sha") == sha
+                and receipt.get("attempt") == 1 and receipt.get("workflow") == api.WORKFLOW
+                and receipt.get("repository") == api.REPO and receipt.get("workspace") == api.WORKSPACE,
+                "Missing or foreign start receipt.")
+
+    plan, reference = remote_plan(sha, deployed, org, ws, record, plan_reference(job), receipt)
+    record["stage"] = "start-only plan inspection"
     binding = inspect_plan(plan, deployed, runner, inventory, VERSION)
-    run_id = record["run"]
-    if mode == "plan":
-        if any(entry["address"] == HOST for entry in plan.get("resource_drift", [])):
-            record["project_tags_verified"] = True
-        config, plan_ref = api.saved_run(run_id, ws, state, start=binding is not None)
-        created = datetime.now(timezone.utc).isoformat()
-    require(api.current_state(ws)["id"] == state, "State changed since the start plan.")
+    if any(entry["address"] == HOST for entry in plan.get("resource_drift", [])):
+        record["project_tags_verified"] = True
+    record["stage"] = "state freshness check"
+    require(api.current_state(ws)["id"] == state, "State changed during the start.")
     if binding is None:
         require(mode == "plan", "An already-running instance cannot be applied.")
-        return "Already running. No apply needed. Verify Android readiness from forge-dev."
+        return "Already running. The four-hour shutdown timer is unchanged."
 
-    expected = {"schema": 1, "repository": api.REPO, "workflow": api.WORKFLOW,
-                "run_id": plan_id, "attempt": 1, "sha": sha, "deployment": deployed,
-                "workspace": api.WORKSPACE, "hcp_run": run_id, "created_at": created,
-                "binding": digest([org, ws, state, config, plan_ref, binding])}
+    run_id = record["run"]
+    record["stage"] = "HCP saved run verification"
+    config, plan_ref = api.saved_run(run_id, ws, state)
+    created = int(time.time()) if mode == "plan" else receipt["created"]
+    expected = {"job": job, "attempt": 1, "sha": sha, "repository": api.REPO,
+                "workflow": api.WORKFLOW, "workspace": api.WORKSPACE, "created": created,
+                "reference": reference,
+                "binding": digest([org, ws, state, deployed, run_id, config, plan_ref, binding, plan])}
     if mode == "plan":
-        with (Path(env["RUNNER_TEMP"]) / api.RECEIPT).open("x") as receipt_file:
-            receipt_file.write(json.dumps(expected))
         with open(env["GITHUB_OUTPUT"], "a") as output:
-            print("eligible=true", file=output)
-        next_step = (f"After review, dispatch apply with plan run ID {plan_id} within 15 minutes."
-                     if APPLY_ENABLED else "Apply remains disabled for the SPEC-053 compatibility trial.")
-        return "Only Android stopped → running. Review the HCP plan. " + next_step
+            print("receipt=" + json.dumps(expected, separators=(",", ":")), file=output)
+        return "Verified the only proposed change is Android power from stopped to running."
 
-    require(digest(receipt) == digest(expected), "Plan receipt does not match the reviewed operation.")
-    api.check_latest(plan_id, sha)
+    require(digest(receipt) == digest(expected), "The inspected plan or deployment changed between steps.")
+    record["stage"] = "final workspace check"
     require(api.workspace(org, VERSION) == ws, "Workspace identity changed.")
     api.require_idle(ws)
     current_main(sha)
-    require(0 <= time.time() - api.timestamp(created) <= REVIEW_SECONDS,
-            "Plan review expired. Request a fresh start plan.")
+    require(0 <= time.time() - created <= REVIEW_SECONDS, "Start plan expired. Dispatch a fresh start.")
+    record["stage"] = "HCP start confirmation"
     record["submitted"] = True
     return submit_once(run_id, ws, deployed, runner)
 
 
 def main(mode):
+    if mode == "cleanup":
+        job = os.environ["GITHUB_RUN_ID"]
+        if not re.fullmatch("[1-9][0-9]{0,19}", job):
+            return 1
+        bookmark = plan_reference(job)
+        if bookmark.parent.is_dir() and not bookmark.parent.is_symlink():
+            bookmark.unlink(missing_ok=True)
+            bookmark.parent.rmdir()
+        return 0
     started = time.monotonic()
     record = {}
     success = False
@@ -216,9 +234,9 @@ def main(mode):
         success = True
     except Refusal as exc:
         result = str(exc)
-    except Exception:
-        # Exception text may include plan data, signed URLs or credentials.
-        result = "Cannot verify deployment metadata, checkout or Terraform result."
+    except Exception as exc:
+        # Report the failing stage, never raw exceptions or plan contents.
+        result = f"Could not complete {record.get('stage', 'the operation')} ({type(exc).__name__})."
     if record.get("project_tags_verified"):
         result = ("Verified a tag-only refresh of aws_instance.dev_host.ebs_block_device. "
                   "No host, volume or attachment changes proposed. " + result)
@@ -227,7 +245,7 @@ def main(mode):
             result += " Check this run in HCP. Do not retry an uncertain start."
         else:
             result += " No apply submitted. Review the tested development host workflow."
-    if not success or not mode.startswith("preflight-"):
+    if not success or mode != "preflight":
         env = os.environ
         summary = [f"## Development host — {mode}", result,
                    f"Actor {env['GITHUB_ACTOR']} · revision {env['GITHUB_SHA']}",
