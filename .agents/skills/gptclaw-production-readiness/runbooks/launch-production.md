@@ -47,7 +47,9 @@ trusted execution path blocks dispatch.
 5. On timeout or lost receipt, look up the existing operation by repository,
    workflow, target, request and operation. Follow the uniquely correlated
    GitHub and HCP runs. The v1 observer makes at most 30 checks spaced
-   ten seconds apart. If ambiguous, stop with unknown outcome. Do not
+   ten seconds apart. For a product with a different reviewed observer,
+   use its documented interval and deadline. Stop if the installed workflow
+   and approved contract disagree. If ambiguous, stop with unknown outcome. Do not
    redispatch, approve an outstanding gate yourself or cancel another run.
    Reconcile inventory, release identity and behavior after a successful apply.
 

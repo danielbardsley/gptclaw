@@ -1,6 +1,6 @@
 # SPEC-054 — Taking a private application to production
 
-**Implementation in progress** · 2026-12-20 · Owned by the project owner
+**In review** · 2026-12-20 · Owned by the project owner
 
 [Technical design](technical-design.md) · [Tasks](tasks.md) ·
 [Production catalogue](../platform/features.md#16-production-promotion) ·
@@ -22,7 +22,7 @@ projects.** Adding a product must preserve running products and their data.
 The project owner authorized implementation on 2026-12-20. Live provisioning,
 public exposure, real mail delivery and promotion remain separately scoped.
 
-## What GptClaw will deliver
+## Scope of the [launch kit](../../templates/production/v1/README.md)
 
 - A shared account foundation and a repeatable way to register the next
   project. Each project has its own release schedule, Terraform state, access
@@ -92,7 +92,7 @@ product still needs its own launch evidence.
 
 ## Decisions and completion
 
-The proposed defaults are ECS on Fargate, RDS PostgreSQL and Amazon SES, with
+The reference defaults are ECS on Fargate, RDS PostgreSQL and Amazon SES, with
 CloudFront where justified. Before a live rehearsal the project owner selects
 the pilot repositories, shared account, region, domains, test mailboxes,
 budget, service objectives and permitted operations. Until then use synthetic

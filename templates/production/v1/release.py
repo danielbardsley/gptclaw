@@ -282,7 +282,16 @@ def verify_product(plan, record, config, reg_sha, now):
     if traffic == "public" or mail == "live":
         require(record["evidence"]["rehearsal"] == record["digest"], "missing isolated rehearsal")
     if stage == "rehearse":
-        require(traffic == "restricted" and mail in ("restricted", "off"), "isolated traffic only")
+        require(
+            (traffic, mail)
+            in {("closed", "off"), ("restricted", "off"), ("restricted", "restricted")},
+            "isolated traffic only",
+        )
+    if stage == "first" and rel.get("database"):
+        require(
+            config.get("migration") and config["migration"]["prior_schema"] == 0,
+            "initialize the empty database before services",
+        )
     if stage in ("first", "withdraw", "retire"):
         require((traffic, mail) == ("closed", "off"), "first launch or withdrawal must be closed")
     if stage in ("recover", "withdraw", "retire"):

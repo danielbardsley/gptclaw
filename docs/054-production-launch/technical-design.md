@@ -1,6 +1,6 @@
 # TDD-054 — Production launch pattern
 
-**Implementation in progress** · 2026-12-20 · Owned by the project owner
+**In review** · 2026-12-20 · Owned by the project owner
 
 [SPEC-054](spec.md) · [Tasks](tasks.md) · [Stage 15](../platform/sequence.md#15-add-product-specific-production-and-mobile-releases)
 
@@ -10,9 +10,11 @@ The [private project schema](../../schemas/project/v4.schema.json) requires
 private ingress. The [web starter](../../templates/apps/releases/notes-postgres/1.2.0/web/next.config.ts)
 and [API settings](../../templates/apps/releases/notes-postgres/1.2.0/api/src/fastapi_app/settings.py)
 derive a project prefix. The [mobile binding](../../runbooks/manage-mobile-backends.md)
-also enforces a private target. Keep all three contracts intact. No common
-production mail adapter or application deployment workflow was found in the
-platform. The host workflow cannot deploy a product.
+also enforces a private target. Keep all three contracts intact. The host workflow cannot deploy a product. Adopt the
+[versioned kit](../../templates/production/v1/README.md) in separate
+management and product repositories. The [reference application](../../templates/production/v1/pilot/README.md)
+uses controlled tester accounts. See [verification](acceptance.md) for the
+limits of the offline and CI evidence.
 
 Use three product-owned records, versioned independently of the development
 manifest. Keep intended configuration under review in Git and link to bounded
@@ -91,8 +93,9 @@ product PR → reviewed commit on main → protected GitHub Actions
 ```
 
 GptClaw supplies versioned examples and tests. Each product pins its own
-Terraform, providers, modules and workflow revisions. Separate staging and
-production roots and HCP workspaces from each other and from host state.
+Terraform, providers, modules and workflow revisions. Instantiate the same product root
+with different reviewed inputs in independent staging and production HCP
+workspaces. Use a separate foundation root. None shares host state.
 Use remote execution, no direct VCS runs or automatic applies. Use a separately
 protected foundation root for new workspaces, environment protections and
 identity trust. It needs an existing authorized management workflow and HCP
@@ -127,7 +130,11 @@ Serialize changes per product and environment. Before apply verify the current
 commit, target, artifact set, plan age, expected changes and authorized HCP
 run ID. Reject unexplained drift, unexpected replacements, expired review and
 target changes. A replan requires review of its own changes. Keep state and
-plan contents in HCP. Publish only sanitized summaries and run links.
+plan contents in HCP. The [mandatory OPA policy](../../templates/production/v1/foundation/launch.rego)
+compares managed addresses, removals, drift, previous release and database
+target inside HCP. Use the [policy evaluation API](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/policy-evaluations)
+to verify the non-overridable outcome tied to that run. The GitHub apply
+identity never needs to download the full plan or administer the workspace. Publish only sanitized summaries and run links.
 Reconcile declared addresses, plan changes and provider inventory after apply
 and on a schedule. Investigate mismatches through a corrective PR.
 
@@ -227,12 +234,12 @@ Quarantine unsent work during recovery. Already delivered mail cannot be recalle
 
 ## Runbooks, skills and release gates
 
-Proposed runbooks under `runbooks/` share the product records above. Each gives
+The [operator procedures](../../runbooks/assess-production-readiness.md) share the product records above. Each gives
 inputs, roles, scoped actions using the actual reviewed workflow, expected
 observations, time limits, stop conditions, recovery and a sanitized handover.
 Ship portable copies with the applicable skills.
 
-| Proposed runbook | Operator sequence and exit condition |
+| Runbook | Operator sequence and exit condition |
 |---|---|
 | `assess-production-readiness.md` | Inventory the app, remove demo access, price the target, map assets, review security and choose a real journey. Exit with a reviewed launch plan and explicit blockers. |
 | `manage-production-projects.md` | Reserve an ID, allocate capacity and delegate limited access through the foundation. Verify the new project's boundaries and unchanged neighbors. For retirement, protect retained data, remove only approved resources and reconcile shared ownership. |
@@ -241,21 +248,18 @@ Ship portable copies with the applicable skills.
 | `promote-production-release.md` | Compare with the deployed version, review compatibility and backup, apply the exact release, shift traffic and observe through the agreed window. Record the prior digest and current outcome. |
 | `recover-production.md` | Stop further rollout, isolate affected traffic and sending, identify actual state, select an authorized compatible rollback, forward fix or restore and prove recovery. Preserve evidence, data and unrelated services. |
 
-Add a proposed `gptclaw-production-readiness` skill for assessment, drafting
-and interpreting evidence without provisioning. Extend
-[gptclaw-release-promotion](../../.agents/skills/gptclaw-release-promotion/SKILL.md)
-to dispatch only the reviewed product workflow through GitHub Actions. Its
-current prior-artifact rule blocks a genuinely new target. Extend the contract
-and tests explicitly to allow observed empty history only with a verified
-closed route, sending disabled and a tested withdrawal procedure. Unknown
-history still blocks. Upgrades still require the prior immutable artifact.
+Use [readiness](../../.agents/skills/gptclaw-production-readiness/SKILL.md)
+for assessment and interpretation without provisioning. Use
+[release promotion](../../.agents/skills/gptclaw-release-promotion/SKILL.md)
+for authorized product changes. The first-launch exception requires observed
+empty history, a closed route, disabled sending and tested withdrawal.
+Unknown history blocks dispatch. Upgrades require the prior immutable artifact.
 
-Use [SPEC-052](../052-project-journey-skills/spec.md) and the
-[package inventory](../../scripts/project_skills.py) to offer both complete
-packages by explicit selection, with hashes and local references. Existing
-projects adopt through a reviewed diff preserving adaptations. Reuse journey
-verification and session handover. Neither installing a skill nor preparing
-a record authorizes dispatch.
+[Explicit selection](../../runbooks/manage-project-templates.md#production-skills)
+adds both complete packages through the [SPEC-052](../052-project-journey-skills/spec.md)
+inventory, hashes and local references. Preserve adaptations on adoption.
+Reuse journey verification and handover. Neither installation nor record
+preparation authorizes a dispatch.
 
 Every operation has a fixed input schema, one request ID, GitHub and HCP run
 IDs, a polling deadline and a lookup for a lost receipt. Reconcile before

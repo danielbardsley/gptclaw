@@ -155,6 +155,17 @@ class Kit(unittest.TestCase):
         self.rebind()
         self.verify()
 
+    def test_remove_completed_job_and_start_closed_before_rehearsal(self):
+        self.prepare_live()
+        self.config["release"].update(traffic="closed", mail="off")
+        self.record.update(effects=["infrastructure"])
+        self.rebind()
+        self.verify()
+        self.record["stage"] = "first"
+        self.record["history"].update(artifact="verified-empty", database="empty")
+        with self.assertRaisesRegex(launch.Blocked, "initialize"):
+            self.verify()
+
     def test_first_rehearsal_and_separate_cutover(self):
         self.prepare_live()
         self.config["release"]["traffic"] = "public"

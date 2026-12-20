@@ -1,8 +1,8 @@
 # TASKS-054 — Production launch pattern
 
-**Implementation in progress** · 2026-12-20 · Owned by the project owner
+**In review** · 2026-12-20 · Owned by the project owner
 
-[Specification](spec.md) · [Technical design](technical-design.md)
+[Specification](spec.md) · [Technical design](technical-design.md) · [Evidence and open trials](acceptance.md)
 
 ## Planning
 
@@ -20,16 +20,17 @@ After T02, work through T03–T08 in order. Prepare and test each component
 offline before using it on an authorized isolated target. Keep unrelated
 platform improvements out of this sequence.
 
-- [ ] **T03** Create the versioned launch plan, inventory, release record
+- [x] **T03** Create the versioned launch plan, inventory, release record
   extensions and assessment runbook. Test a representative web/API project and a
   static-only fixture, including hidden mock dependencies, missing
   Terraform coverage, unsupported providers and conflicting registrations.
   **PL-AC01, PL-AC02, PL-AC09**
-- [ ] **T04** Implement the readiness skill and extend the release skill,
+- [x] **T04** Implement the readiness skill and extend the release skill,
   contract and tests for a verified empty target. Add all six runbooks,
   project opt-in, complete resource packaging, hashes and adoption previews.
   Test preservation of local edits, blocked operations, resumption and
-  missing prerequisites in fresh sessions. **PL-AC01, PL-AC07, PL-AC08**
+  missing prerequisites in independent offline scenarios. Fresh client
+  discovery remains with T11. **PL-AC01, PL-AC07, PL-AC08**
 - [ ] **T05** Supply reusable product Terraform roots and protected GitHub
   Actions workflows. Cover the account registry, isolated project workspaces,
   delegated access, capacity allocations, HCP plan and apply roles,
@@ -88,7 +89,11 @@ platform improvements out of this sequence.
 
 ## Handover
 
-Source implementation is in progress. Rehearsal and product launches are pending. Defer additional
+The [v1 source](../../templates/production/v1/README.md) covers the offline
+work for T05–T07, including a portable pilot, IAM declarations, protected
+workflow templates, HCP policy and mock tests. Live permissions, pilot
+repository adoption, controlled delivery and restore still need a selected
+target. T08–T12 remain open. Defer additional
 provider variants and multi-region designs until a selected product needs them.
 Reassess priorities if successive changes do not advance the demonstration.
 Never defer a required security, privacy, recovery or data-integrity check.

@@ -271,9 +271,10 @@ are candidates. It is not a prerequisite for local development or production.
 
 ## 15. Add product-specific production and mobile releases
 
-The [SPEC-054 draft](../054-production-launch/spec.md) covers the reusable AWS
+[SPEC-054](../054-production-launch/spec.md) covers the reusable AWS
 launch pattern, runbooks and skills. GitHub Actions must initiate Terraform
-creation of every production asset through HCP Terraform.
+creation of every production asset through HCP Terraform. See the
+[implementation and remaining trials](../054-production-launch/acceptance.md).
 
 | Features | Delivery and exit evidence |
 |---|---|

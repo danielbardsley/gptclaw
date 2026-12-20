@@ -88,7 +88,7 @@ Remove findings or explain each retained use with its exact hash and owner.
    deployment, closed traffic, mail off and a tested withdrawal procedure.
    Treat a previously provisioned database as retained and require a verified backup. Use the product procedure
    for scheduled initialization and its separate follow-up. Use `rehearse`
-   for restricted staging, `upgrade` for an inactive candidate and `cutover`
+   for closed startup and then restricted staging, `upgrade` for an inactive candidate and `cutover`
    for a reviewed switch. Keep `withdraw`, `recover` and `retire` as separate
    decisions. Production requires evidence for the exact rehearsed digest.
    The offline `check` validates shape. An operator verifies all evidence
