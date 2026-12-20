@@ -63,6 +63,7 @@ output "deployment" {
     slots                = local.slots
     mail                 = var.release.mail
     configuration_sha256 = sha256(jsonencode({ release = var.release, database = var.database, registration = local.r, migration = var.migration }))
+    database_selected    = try(var.database.selected, null)
     migration_digest     = try(var.migration.digest, null)
   }
 }

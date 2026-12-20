@@ -35,9 +35,12 @@ Use the reviewed v1 kit in the product root against the sanitized record.
 For staging run `python3 launch.py check environments/staging/release.json`.
 For production use `environments/production/release.json` instead. Match the
 target's `launch.json`, `config.json` and `release.json` at the reviewed
-commit. For a container verify the original attested `candidate.json` in
+commit. Verify the original attested `candidate.json` in
 the same directory, including its build source, matching application tree,
-project repository, immutable digest and build registry. A local input check alone cannot establish these.
+project repository and immutable digest. Verify the container build registry
+or the static file manifest for the selected profile. Check the mandatory
+HCP launch policy outcome for the exact run. Keep raw plans inside HCP.
+A local input check alone cannot establish these.
 Match the actual protected `.github/workflows/launch.yml` on `main` to the
 contract. Use `workflow_dispatch` with fixed `operation`, `target` (staging
 or production) and the exact `request_id` in the release record. For

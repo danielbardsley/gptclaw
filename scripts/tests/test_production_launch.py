@@ -216,27 +216,6 @@ class Kit(unittest.TestCase):
             with self.assertRaises(launch.Blocked):
                 probe.probe(self.plan, self.config, "blue")
 
-    def test_exact_plan_inventory_and_first_launch(self):
-        addr = "aws_s3_object.site[0]"
-        row = {
-            "mode": "managed",
-            "address": addr,
-            "change": {"actions": ["create"], "before": None},
-        }
-        plan = {"resource_changes": [row]}
-        release.validate_plan(plan, {addr}, [], self.record)
-        for data in [
-            {"resource_drift": [{}]},
-            {"resource_changes": []},
-            {"complete": False},
-            {"resource_changes": [dict(row, change={"actions": ["delete", "create"]})]},
-        ]:
-            with self.assertRaises(launch.Blocked):
-                release.validate_plan(dict(plan, **data), {addr}, [], self.record)
-        row["change"] = {"actions": ["update"], "before": {}}
-        with self.assertRaises(launch.Blocked):
-            release.validate_plan(plan, {addr}, [], self.record)
-
     def test_only_reviewed_files_enter_configuration(self):
         payload, files = release.archive("product", self.config)
         self.assertIn("product/.terraform.lock.hcl", files)
@@ -292,34 +271,6 @@ class Kit(unittest.TestCase):
                     "expected",
                     self.now,
                 )
-
-    def test_history_bound_to_active_slot_and_mode(self):
-        self.prepare_live()
-        active = self.record["digest"]
-        before = {k: self.record[k] for k in ("project", "account_id", "environment")}
-        before.update(
-            traffic="closed",
-            mail="off",
-            active="blue",
-            slots={"blue": active, "green": "sha256:" + "e" * 64},
-        )
-        addr = 'aws_ecs_task_definition.app["blue"]'
-        containers = json.dumps([{"name": "app", "image": "build/alpha@" + active}])
-        row = {
-            "mode": "managed",
-            "address": addr,
-            "change": {"actions": ["no-op"], "before": {"container_definitions": containers}},
-        }
-        plan = {"resource_changes": [row], "output_changes": {"deployment": {"before": before}}}
-        release.validate_plan(plan, {addr}, [], self.record)
-        for k, v in (
-            ("active", "green"),
-            ("traffic", "public"),
-            ("mail", "live"),
-            ("project", "bravo"),
-        ):
-            with self.subTest(key=k), patch.dict(before, {k: v}), self.assertRaises(launch.Blocked):
-                release.validate_plan(plan, {addr}, [], self.record)
 
     def test_foundation_plan_apply_and_resume(self):
         repo = "fixture/foundation"
@@ -380,6 +331,13 @@ class Kit(unittest.TestCase):
                 }.items()
             },
         }
+        run["relationships"]["task-stages"] = {"data": [{"id": "ts-123"}]}
+        policy = {
+            "policy_name": "gptclaw-foundation-v1",
+            "enforcement_level": "mandatory",
+            "query": "data.gptclaw.deny",
+            "status": "passed",
+        }
         actions = []
 
         def api(path, payload=None):
@@ -388,10 +346,18 @@ class Kit(unittest.TestCase):
             if path == "/runs/run-123":
                 run["attributes"]["message"] = remote.submit.call_args.args[1]
                 return {"data": run}
-            if path == "/plans/plan-123/json-output":
+            if path == "/task-stages/ts-123/policy-evaluations":
+                return {"data": [{"id": "poleval-123", "attributes": {"status": "passed"}}]}
+            if path == "/policy-evaluations/poleval-123/policy-set-outcomes":
                 return {
-                    "resource_changes": [
-                        {"mode": "managed", "address": addr, "change": {"actions": ["create"]}}
+                    "data": [
+                        {
+                            "attributes": {
+                                "policy-set-name": "gptclaw-foundation-v1",
+                                "overridable": False,
+                                "outcomes": [policy],
+                            }
+                        }
                     ]
                 }
             if path == "/runs/run-123/actions/apply":
@@ -414,6 +380,7 @@ class Kit(unittest.TestCase):
                 (directory / (name + ".json")).write_text(json.dumps(obj))
             Path("foundation").mkdir()
             Path("foundation/.terraform.lock.hcl").write_text("# fixture")
+            Path("foundation/launch.rego").write_text("package gptclaw")
             Path("foundation/main.tf").write_text('resource "terraform_data" "admission" {}')
             self.assertEqual(operate("plan")["status"], "review-required")
             workspace["relationships"]["current-run"]["data"] = {"id": "run-123"}
@@ -423,6 +390,17 @@ class Kit(unittest.TestCase):
             with self.assertRaises(launch.Blocked):
                 operate("apply", "run-456")
             with patch.object(release, "request", return_value=remote.submit.call_args.args[2]):
+                for key, bad in [
+                    ("policy_name", "foreign"),
+                    ("status", "failed"),
+                    ("enforcement_level", "advisory"),
+                    ("query", "other"),
+                ]:
+                    with self.subTest(key=key), patch.dict(policy, {key: bad}), self.assertRaises(
+                        launch.Blocked
+                    ):
+                        operate("apply", "run-123")
+                self.assertFalse(actions)
                 with self.assertRaises(TimeoutError):
                     operate("apply", "run-123")
                 self.assertEqual(operate("observe")["status"], "deployed-unverified")

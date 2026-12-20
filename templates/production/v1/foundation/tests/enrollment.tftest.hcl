@@ -93,3 +93,16 @@ run "sealed_phase_only" {
     error_message = "A plan binding must never reach another gate."
   }
 }
+
+run "workspace_role_names" {
+  command = plan
+  variables {
+    registry = jsondecode(replace(replace(file("tests/registry.json"), "alpha", "deploy"), "bravo", "staging"))
+  }
+  assert {
+    condition = alltrue([for arn in local.runtime_roles["deploy-staging"] :
+      !strcontains(arn, "*") && !endswith(arn, "-plan") && !endswith(arn, "-apply")
+    ]) && length(local.runtime_roles["deploy-staging"]) == 5 && !contains(local.runtime_roles["deploy-staging"], "arn:aws:iam::000000000000:role/deploy-staging-staging-apply")
+    error_message = "A project named deploy must never manage the phase roles for another project named staging."
+  }
+}

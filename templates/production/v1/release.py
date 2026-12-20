@@ -142,6 +142,10 @@ def archive(root, config):
                 "imperative provisioning is forbidden",
             )
         files[p.as_posix()] = data
+    if root == "foundation":
+        policy = path / "launch.rego"
+        require(policy.is_file() and not policy.is_symlink(), "missing enrollment policy")
+        files[policy.as_posix()] = policy.read_bytes()
     if root == "product":
         for name, obj in config["release"].get("static_files", {}).items():
             p = path / "public" / name
@@ -182,77 +186,41 @@ def confirm_archive(remote, run, files):
     require(not pending, "incomplete configuration")
 
 
-def validate_plan(plan, expected, replacements, record=None):
-    require(
-        not plan.get("errored")
-        and not plan.get("resource_drift")
-        and not plan.get("deferred_changes")
-        and plan.get("complete", True),
-        "drift or incomplete plan",
-    )
-    previous = set()
-    if record:
-        before = plan.get("output_changes", {}).get("deployment", {}).get("before")
-        if record["stage"] == "first":
-            require(before is None, "prior deployment exists")
-        else:
-            history = record["history"]
-            require(
-                isinstance(before, dict)
-                and all(
-                    before.get(k) == record[k] for k in ("account_id", "project", "environment")
+def verify_policy(remote, run, root):
+    """Inspect only the mandatory HCP policy result tied to this run."""
+
+    def rows(path):
+        result = remote.api(path)
+        require(
+            not result.get("meta", {}).get("pagination", {}).get("next-page"),
+            "ambiguous policy evidence",
+        )
+        return result["data"]
+
+    name = "gptclaw-launch-v1" if root == "product" else "gptclaw-foundation-v1"
+    matches = []
+    for stage in run["relationships"]["task-stages"]["data"]:
+        sid = safe_id(stage["id"], "ts")
+        for evaluation in rows("/task-stages/" + sid + "/policy-evaluations"):
+            eid = safe_id(evaluation["id"], "poleval")
+            for result in rows("/policy-evaluations/" + eid + "/policy-set-outcomes"):
+                attrs = result["attributes"]
+                if attrs["policy-set-name"] != name:
+                    continue
+                require(
+                    evaluation["attributes"]["status"] == "passed"
+                    and attrs["overridable"] is False
+                    and not attrs.get("error"),
+                    "launch policy set did not pass",
                 )
-                and all(before.get(k) == history[k] for k in ("traffic", "mail")),
-                "prior deployment changed",
-            )
-            active = before["active"]
-            if active is not None:
-                require(before["slots"][active] == history["artifact"], "wrong prior active slot")
-    changed = {}
-    destructive = set()
-    managed = set()
-    for row in plan["resource_changes"]:
-        if row["mode"] == "data":
-            continue
-        addr = row["address"]
-        actions = row["change"]["actions"]
-        require(
-            row["mode"] == "managed"
-            and (addr in expected or addr in replacements and actions == ["delete"])
-            and not row.get("previous_address")
-            and not row["change"].get("importing"),
-            "unmanaged resource, move or import",
-        )
-        if record and record["stage"] == "first":
-            require(
-                actions == ["create"] and row["change"].get("before") is None,
-                "first launch target is not empty",
-            )
-        if record and row["change"].get("before"):
-            prior = row["change"]["before"]
-            if base(addr) == "aws_ecs_task_definition.app":
-                app = json.loads(prior["container_definitions"])
-                previous.update(c["image"].split("@")[-1] for c in app if c["name"] == "app")
-            if base(addr) == "aws_s3_object.site":
-                previous.add("sha256:" + prior["key"].split("/")[0])
-        if actions != ["delete"]:
-            managed.add(addr)
-        if actions != ["no-op"]:
-            require(
-                actions
-                in (["create"], ["update"], ["delete"], ["create", "delete"], ["delete", "create"]),
-                "unsupported plan action",
-            )
-            changed[addr] = actions
-        if "delete" in actions:
-            destructive.add(addr)
-    if record and record["stage"] != "first":
-        require(
-            record["history"]["artifact"] in previous, "prior release missing from provider plan"
-        )
-    require(destructive == set(replacements), "unreviewed destruction or replacement")
-    require(managed == set(expected), "inventory does not match planned resources")
-    return digest(changed)
+                matches.extend(o for o in attrs["outcomes"] if o["policy_name"] == name)
+    require(
+        len(matches) == 1
+        and matches[0]["query"] == "data.gptclaw.deny"
+        and matches[0]["enforcement_level"] == "mandatory"
+        and matches[0]["status"] == "passed",
+        "missing mandatory launch policy result",
+    )
 
 
 def verify_product(plan, record, config, reg_sha, now):
@@ -580,7 +548,17 @@ def execute(remote, operation, target, request_id, rid):
             and isinstance(record["replacements"], list),
             "invalid foundation inventory",
         )
-    payload, files = archive(root, config)
+    review = {
+        "workspace": record["workspace"],
+        "stage": record.get("stage", "foundation"),
+        "assets": sorted(expected),
+        "replacements": record["replacements"],
+    }
+    if root == "product":
+        review.update(
+            {k: record[k] for k in ("project", "environment", "account_id", "history", "effects")}
+        )
+    payload, files = archive(root, dict(config, launch_review=review))
     message = f"{key} {repo} {target} {os.environ['GITHUB_SHA']} {digest(record)}"
     if operation == "plan":
         require(not rid and not matches, "request already submitted, observe existing run")
@@ -611,13 +589,8 @@ def execute(remote, operation, target, request_id, rid):
         run = remote.api("/runs/" + rid)["data"]
         validate_run(run, workspace, message, dt.datetime.now(dt.UTC))
         confirm_archive(remote, run, files)
-        pid = safe_id(run["relationships"]["plan"]["data"]["id"], "plan")
-        summary = validate_plan(
-            remote.api("/plans/" + pid + "/json-output"),
-            expected,
-            record["replacements"],
-            record if root == "product" else None,
-        )
+        verify_policy(remote, run, root)
+        summary = digest(review)
         current_main(repo)
         require(inspect_workspace(remote, root, workspace) == rid, "workspace changed")
         validate_run(

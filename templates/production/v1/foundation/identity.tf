@@ -12,6 +12,10 @@ resource "aws_iam_openid_connect_provider" "github" {
   lifecycle { prevent_destroy = true }
 }
 locals {
+  runtime_roles = { for name in keys(local.entries) : name => [
+    for suffix in ["blue", "green", "execution", "migration-execution", "scheduler"] :
+    "${local.iam}:role/${name}-${suffix}"
+  ] }
   iam            = "arn:aws:iam::${var.registry.account_id}"
   region_account = "${var.registry.region}:${var.registry.account_id}"
   hcp_issuer     = var.registry.hcp_oidc_exists ? "${local.iam}:oidc-provider/app.terraform.io" : aws_iam_openid_connect_provider.hcp[0].arn
@@ -83,7 +87,7 @@ resource "aws_iam_policy" "runtime" {
     ] },
     { Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"], Resource = "arn:aws:sqs:${local.region_account}:${each.key}-*" },
     { Effect = "Allow", Action = "ecs:RunTask", Resource = "arn:aws:ecs:${local.region_account}:task-definition/${each.key}-*" },
-    { Effect = "Allow", Action = "iam:PassRole", Resource = "${local.iam}:role/${each.key}-*", Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } }
+    { Effect = "Allow", Action = "iam:PassRole", Resource = "${local.iam}:role/${each.key}-migration-execution", Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } }
   ] })
   lifecycle { prevent_destroy = true }
 }
@@ -96,13 +100,13 @@ resource "aws_iam_role_policy" "phase" {
   name     = "workspace"
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = ["ec2:DescribeAvailabilityZones", "ec2:DescribeRegions"], Resource = "*" },
-    { Effect = "Allow", Action = ["iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies"], Resource = "${local.iam}:role/${each.value.name}-*" },
+    { Effect = "Allow", Action = ["iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies"], Resource = local.runtime_roles[each.value.name] },
     { Effect = "Allow", Action = ["route53:GetHostedZone", "route53:ListResourceRecordSets", "route53:ListTagsForResource"], Resource = aws_route53_zone.zone[each.value.name].arn },
     { Effect = "Allow", Action = ["route53:GetChange"], Resource = "arn:aws:route53:::change/*" }
     ], [for rule in [
       { Effect = "Allow", Action = ["route53:ChangeResourceRecordSets"], Resource = aws_route53_zone.zone[each.value.name].arn },
-      { Effect = "Allow", Action = ["iam:CreateRole"], Resource = "${local.iam}:role/${each.value.name}-*", Condition = { StringEquals = { "iam:PermissionsBoundary" = aws_iam_policy.runtime[each.value.name].arn } } },
-      { Effect = "Allow", Action = ["iam:TagRole", "iam:UntagRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole", "iam:UpdateAssumeRolePolicy"], Resource = "${local.iam}:role/${each.value.name}-*" },
-      { Effect = "Allow", Action = "iam:PassRole", Resource = "${local.iam}:role/${each.value.name}-*", Condition = { StringEquals = { "iam:PassedToService" = ["ecs-tasks.amazonaws.com", "scheduler.amazonaws.com"] } } }
+      { Effect = "Allow", Action = ["iam:CreateRole"], Resource = local.runtime_roles[each.value.name], Condition = { StringEquals = { "iam:PermissionsBoundary" = aws_iam_policy.runtime[each.value.name].arn } } },
+      { Effect = "Allow", Action = ["iam:TagRole", "iam:UntagRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole", "iam:UpdateAssumeRolePolicy"], Resource = local.runtime_roles[each.value.name] },
+      { Effect = "Allow", Action = "iam:PassRole", Resource = local.runtime_roles[each.value.name], Condition = { StringEquals = { "iam:PassedToService" = ["ecs-tasks.amazonaws.com", "scheduler.amazonaws.com"] } } }
   ] : rule if each.value.phase == "apply"]) })
 }
