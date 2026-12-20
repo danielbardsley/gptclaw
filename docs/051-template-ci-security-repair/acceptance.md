@@ -30,3 +30,33 @@ is claimed. Full repository gate and final diff checks remain pending.
 
 The exact mobile security overrides, Zod major compatibility obligation and
 single package-age disposition are recorded in [the design](technical-design.md).
+
+## December follow-up on [PR #135](https://github.com/danielbardsley/gptclaw/pull/135)
+
+At `623aefc` all 16 [active matrix jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50677689847)
+and seven [private application jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50677689753)
+failed dependency audits. See the [repair design](technical-design.md) for
+the successor versions and the Expo compatibility patch.
+
+Local evidence for 1.2.1 on December 20, 2026 follows.
+
+- Frozen restores and audits passed in pinned containers. Both distinct Python
+  graphs had no reported vulnerabilities. All nine pnpm projects had zero high
+  or critical findings. The five non-mobile projects each reported ten moderate
+  findings, with four low findings on Fastify. Each Expo project reported six
+  moderate findings. No advisory exceptions were added.
+- All four Expo security test suites passed, including encoded query parameter
+  round trips. Dependency policy accepted the exact locks and rejected a
+  changed or missing patch. The synthetic native archive and Metro copy checks
+  passed. These tests used no live build service or devices.
+- All 50 catalogue entries passed integrity and Git index checks against
+  `748c24d`. The 29 quality tests, 2 diagnostics tests, 51 Metro session tests
+  and 22 retention tests passed. Full remote generation, private integration
+  and matrix outcomes belong to the current PR checks. The local static export
+  stopped during trace collection under load, before its link checks.
+
+The separate [host profile check](https://github.com/danielbardsley/gptclaw/actions/runs/50677690010/job/156375964499)
+reports expired channel approvals for SSM, AWS CLI, Tailscale, CloudWatch and
+Codex as of December 18. They require a separate host tooling decision.
+This change neither renews those approvals nor deploys a provider or migrates
+an existing application.

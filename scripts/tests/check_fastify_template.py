@@ -37,7 +37,7 @@ def main():
         result=['run','--rm',*identity,'--memory=1536m','--cpus=1','--pids-limit=256','--cap-drop=all','--security-opt=no-new-privileges','--volume',str(root)+':/workspace:rw','--workdir','/workspace','--env','GPTCLAW_PROJECT_ID='+root.name]
         for k,v in deps.GUARD_ENV.items():result += ['--env',k+'='+v]
         return result
-    roots=[Path(app.create(name,template='fastify',template_version='1.0.0')['root']) for name in ('typed-one','typed-two')]
+    roots=[Path(app.create(name,template='fastify',template_version='1.2.1')['root']) for name in ('typed-one','typed-two')]
     for root in roots:
         before={name:(root/name).read_bytes() for name in deps.FILES}
         run([*container(root),args.image,'pnpm','install','--frozen-lockfile',*deps.INSTALL_FLAGS])

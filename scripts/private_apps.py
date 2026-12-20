@@ -369,7 +369,10 @@ def run_in_app(s, argv, timeout=300, read_only_dependency_files=False):
  python_profile = s.get('adapter') == 'python' or py.is_python(s['root'])
  for key,value in (py.GUARD_ENV if python_profile else deps.GUARD_ENV).items():args += ['--env',key+'='+value]
  if read_only_dependency_files:
-  for name in py.FILES if python_profile else deps.FILES:
+  files = py.FILES if python_profile else deps.FILES
+  if s.get('adapter') == 'mobile':
+   files += deps.mobile_patch_files(s['root'])
+  for name in files:
    path=safe(Path(s['root'])/name);deps.read_bytes(path)
    args += ['--volume',str(path)+':/workspace/'+name+':ro']
  for key,value in s.get('job_env',{}).items():args += ['--env',key+'='+value]

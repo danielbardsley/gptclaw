@@ -40,3 +40,31 @@ at 2026-10-28T04:44:07.718Z, after the normal 1,440-minute age requirement is me
 Removal step: omit this selector in the next unpublished successor after that
 window; retain immutable historical bytes and validation compatibility. Other
 packages retain the normal age gate. No advisory waiver is introduced or renewed.
+
+## December 2026 repair for PR #135
+
+Apply CI-001 through CI-003 again to the 16 failing active versions. Publish
+1.2.1 for the ten 1.2.0 families and for Fastify from 1.1.0. Move the source
+default and private integration fixtures to these exact versions. Each retired
+entry points directly to its active successor, including the five affected
+1.1.1 releases. Preserve the historical files, records and generation checks.
+
+- Keep the four Python manifests and update filelock to 4.3.0 and
+  opentelemetry-api to 1.45.2 in the frozen locks.
+- Move cross-spawn to 7.1.2 in the five non-mobile pnpm locks.
+- Refresh the Expo graphs, including cross-spawn and both ws majors. Keep the
+  exact SDK profile. Pin node-forge 1.4.5, zod@3.25.76 to 4.6.7 and
+  decode-uri-component@0.2.2 to 0.5.1. Remove the old age exclusion from new
+  releases. Preserve compatibility with the previous exact override set only
+  for existing inputs.
+
+Expo Router uses query-string 7.1.3, which calls the decoder as a CommonJS
+function. The fixed decoder exports a default function. The one-line
+`query-string-7.1.3.patch` reads that default. Check the package, literal
+filename, patch SHA-256, patched lock snapshot and workspace together. Reject
+other patch paths, bytes or packages. Carry this file through frozen installs,
+dependency transactions, Metro copies and native archives. Exercise real
+encoded parameters through the router's dependency in each release. Remove
+the patch in a future successor when the pinned router supports the fixed
+decoder without it. Keep the high and critical audit gates and the normal
+1,440-minute age policy.

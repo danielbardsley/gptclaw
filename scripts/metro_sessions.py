@@ -36,7 +36,7 @@ def directory(project):
     return app.safe(app.STORE/'metro'/project)
 def location(project):return directory(project)/'session.json'
 def hashes(root):
-    output={name:hashlib.sha256(deps.read_bytes(root/name)).hexdigest() for name in FILES}
+    output={name:hashlib.sha256(deps.read_bytes(root/name)).hexdigest() for name in FILES + deps.mobile_patch_files(root)}
     if app.validate_project(root)[1]['schema_version'] in (9,12):
         import mobile_backend
         output.update(mobile_backend.fingerprint(root))
@@ -95,7 +95,15 @@ def control(value,allow_frozen=False):
     app.need(isinstance(data,dict) and set(data)=={'schema_version','project','root','generation','inputs','source','provider','audit','root_identity','mount_identities'}
              and type(data['schema_version']) is int and data['schema_version'] in (2,3,4,5) and data['project']==value['project']
              and data['root']==value['root'] and data['generation']==value['generation'],'conflict')
-    app.need(isinstance(data['inputs'],dict) and set(data['inputs'])==(set(FILES)|({'.gptclaw/backend.local.json','src/config/backend.generated.ts'} if data['schema_version'] in (3,5) else set())|({'eas.json', '.gptclaw/development-build.json'} if data['schema_version'] in (4,5) else set()))
+    expected = set(FILES)
+    if data['schema_version'] in (3,5):
+        expected.update({'.gptclaw/backend.local.json','src/config/backend.generated.ts'})
+    if data['schema_version'] in (4,5):
+        expected.update({'eas.json', '.gptclaw/development-build.json'})
+    app.need(isinstance(data['inputs'],dict), 'conflict')
+    if data['inputs'].get(deps.MOBILE_PATCH_FILE) == deps.MOBILE_PATCH_SHA256:
+        expected.add(deps.MOBILE_PATCH_FILE)
+    app.need(set(data['inputs']) == expected
              and all(isinstance(v,str) and states.HEX64.fullmatch(v) for v in data['inputs'].values()),'conflict')
     app.need(data['source']==str(directory(value['project'])/'sources'/value['generation'])
              and isinstance(data['provider'],str),'conflict')

@@ -111,7 +111,11 @@ class SessionTests(unittest.TestCase):
               'inputs':{p:'0'*64 for p in metro.FILES},'source':str(metro.directory('fixture')/'sources'/('2'*32)),
               'provider':str(app.REPO),'audit':None,'root_identity':[1,2],'mount_identities':{'src':None,'assets':None,'node_modules':[1,2]}}
         app.save(metro.directory('fixture')/'control.json',data);self.assertEqual(metro.control(self.value),data)
-        for field,value in [('environment',{'SECRET':'synthetic'}),('source','/home/forge')]:
+        data['inputs'][metro.deps.MOBILE_PATCH_FILE] = metro.deps.MOBILE_PATCH_SHA256
+        app.save(metro.directory('fixture')/'control.json', data)
+        self.assertEqual(metro.control(self.value), data)
+        bad_patch = {**data['inputs'], metro.deps.MOBILE_PATCH_FILE: '0'*64}
+        for field,value in [('inputs',bad_patch),('environment',{'SECRET':'synthetic'}),('source','/home/forge')]:
             changed=copy.deepcopy(data);changed[field]=value;app.save(metro.directory('fixture')/'control.json',changed)
             with self.assertRaises(app.AppError):metro.control(self.value)
     def test_replaced_bound_directory_is_detected_without_retargeting(self):

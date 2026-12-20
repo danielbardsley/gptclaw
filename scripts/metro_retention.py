@@ -9,6 +9,7 @@ import time
 import uuid
 
 import private_apps as app
+import project_dependencies as deps
 import metro_spike as spike
 import metro_state as states
 import project_worktrees as worktrees
@@ -104,7 +105,7 @@ def fingerprint(view):
     with spike.directory(path=view) as parent:
         entries = set(names(view, 16))
         app.need(spike.ROOT_FILES <= entries
-                 and entries <= spike.ROOT_FILES | spike.ROOT_DIRS | {'node_modules', '.expo'}, 'conflict')
+                 and entries <= spike.ROOT_FILES | spike.ROOT_DIRS | {'node_modules', '.expo', deps.MOBILE_PATCH_FILE}, 'conflict')
         for name in ['node_modules', '.expo']:
             with spike.directory(parent=parent, name=name) as child:
                 app.need(not os.listdir(child), 'conflict')

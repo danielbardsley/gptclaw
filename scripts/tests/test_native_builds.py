@@ -98,6 +98,28 @@ class NativeBuilds(unittest.TestCase):
         legacy = copy.deepcopy(self.document); legacy['schema_version'] = 6
         self.assertTrue(list(project_manifest.load_schema(6)[1].iter_errors(legacy)))
 
+    def test_mobile_dependency_patch_survives_archive_and_preview(self):
+        import project_dependencies as deps
+        import metro_spike
+        self.root = root = Path(app.create('patched-mobile', template='expo-development', template_version='1.2.1')['root'])
+        app.save(root / contract.CONFIG, self.config)
+        self.git('init', '-q')
+        self.git('config', 'user.name', 'Synthetic fixture')
+        self.git('config', 'user.email', 'fixture@example.invalid')
+        self.commit()
+        name = deps.MOBILE_PATCH_FILE
+        self.assertEqual(builds.source(root)[1][name], (root/name).read_bytes())
+        self.assertEqual(metro_spike.source_inventory(root)[name], deps.MOBILE_PATCH_SHA256)
+        self.assertEqual(metro_sessions.hashes(root)[name], deps.MOBILE_PATCH_SHA256)
+        contract.fingerprint(root)
+        (root/name).write_text('tampered')
+        for fn in (metro_spike.source_inventory, metro_sessions.hashes, contract.fingerprint):
+            with self.subTest(fn=fn.__name__), self.assertRaises(app.AppError):
+                fn(root)
+        self.commit()
+        with self.assertRaises(app.AppError):
+            builds.source(root)
+
     def test_exact_archive_is_deterministic_and_contains_no_local_metadata(self):
         first, _, data = builds.plan(self.root); second, _, again = builds.plan(self.root)
         self.assertEqual(first, second); self.assertEqual(data, again)

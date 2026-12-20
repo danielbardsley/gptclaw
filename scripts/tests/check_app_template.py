@@ -10,4 +10,4 @@ base=Path(sys.argv[1]).absolute()
 base.mkdir(mode=0o700)
 app.PROJECTS=base
 app.STORE=base/'.gptclaw-runtime/v1'
-print(app.create('template-ci',template='nextjs',template_version='1.0.0')['root'])
+print(app.create('template-ci',template='nextjs',template_version='1.2.1')['root'])

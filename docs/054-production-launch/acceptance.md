@@ -50,9 +50,9 @@ retained cloud fixtures or accepted service outcomes.
   source revision, the [quality matrix](https://github.com/danielbardsley/gptclaw/actions/runs/50676300967)
   and [private application checks](https://github.com/danielbardsley/gptclaw/actions/runs/50676300867)
   reported dependency audit failures in existing Python, Node and Expo
-  starters. All 16 matrix combinations failed. The published starter trees
-  are unchanged. Keep their checks in force and resolve advisories through
-  the starter release process. Check the latest PR results before merge.
+  starters. All 16 matrix combinations failed. The subsequent
+  [starter dependency repair](../051-template-ci-security-repair/acceptance.md)
+  adds immutable 1.2.1 successors. Check the latest PR results before merge.
 
 ## Evidence still required
 
