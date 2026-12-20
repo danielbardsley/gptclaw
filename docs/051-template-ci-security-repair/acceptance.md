@@ -60,3 +60,20 @@ reports expired channel approvals for SSM, AWS CLI, Tailscale, CloudWatch and
 Codex as of December 18. They require a separate host tooling decision.
 This change neither renews those approvals nor deploys a provider or migrates
 an existing application.
+
+### Catalogue and mobile packaging checks
+
+On `fabf8a7`, GitHub Actions passed the [exact release generation and immutability job](https://github.com/danielbardsley/gptclaw/actions/runs/50684044996/job/156395935486)
+and all three [production template jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684045123).
+The dashboard preloader rejected the expanded catalogue at its 64 MiB limit.
+The cache now stores one immutable byte string per distinct payload and
+rechecks every file path. The local catalogue measured 2,542 inputs,
+68,932,888 bytes in total and 7,932,781 distinct bytes. All 14 dashboard
+read tests and 11 collector tests passed, including byte changes at a
+duplicate path and rejection of excess distinct bytes.
+
+Both development-client starters include the decoder patch in the EAS file
+list. The local native archive regression and the complete baseline integrity
+check passed again. The Expo development tests passed on retry after a local
+timeout, and an Android bundle exported successfully. The FastAPI PostgreSQL
+fixture also passed migration, restore and restart checks.

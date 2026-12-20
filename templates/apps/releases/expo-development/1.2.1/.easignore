@@ -3,6 +3,7 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!query-string-7.1.3.patch
 !tsconfig.json
 !eas.json
 !src/**

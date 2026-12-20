@@ -108,6 +108,7 @@ class NativeBuilds(unittest.TestCase):
         self.git('config', 'user.email', 'fixture@example.invalid')
         self.commit()
         name = deps.MOBILE_PATCH_FILE
+        self.assertIn('!' + name, (root/'.easignore').read_text().splitlines())
         self.assertEqual(builds.source(root)[1][name], (root/name).read_bytes())
         self.assertEqual(metro_spike.source_inventory(root)[name], deps.MOBILE_PATCH_SHA256)
         self.assertEqual(metro_sessions.hashes(root)[name], deps.MOBILE_PATCH_SHA256)

@@ -1306,7 +1306,7 @@
         {
           "source": ".easignore",
           "output": ".easignore",
-          "sha256": "688405ce03e4f7f75812bb2aa407c1f5de861cfe3d58cd409a2a7f767b8f0303"
+          "sha256": "874ba61581cf6c31d20d75f0bf1557dafc08cd777ef641d4888561098242d0fe"
         },
         {
           "source": ".github/dependabot.yml",
@@ -1499,7 +1499,7 @@
           "sha256": "40b81e3f7cb8e75c8891214b2553f0b50211cda2657c649e50d87c56b625dbbc"
         }
       ],
-      "digest": "dd98b3588ae2e8bea17e758d993ce4a776c8cc687a69eb6359b8b10a36410d4e"
+      "digest": "7e1cc37b7a05c45ed3ca899e7e77ed054a073e7ecf8772e19c1f4a7a35ed78ef"
     },
     {
       "id": "expo-development-notes",
@@ -1536,7 +1536,7 @@
         {
           "source": ".easignore",
           "output": ".easignore",
-          "sha256": "688405ce03e4f7f75812bb2aa407c1f5de861cfe3d58cd409a2a7f767b8f0303"
+          "sha256": "874ba61581cf6c31d20d75f0bf1557dafc08cd777ef641d4888561098242d0fe"
         },
         {
           "source": ".github/dependabot.yml",
@@ -1779,7 +1779,7 @@
           "sha256": "40b81e3f7cb8e75c8891214b2553f0b50211cda2657c649e50d87c56b625dbbc"
         }
       ],
-      "digest": "743a9d0d37353a5897d885025bbb6ea282066a4c3e22ac96f029ca2aa048272a"
+      "digest": "0e6bd7737ec309217155cbffa32f8c36a42d539e6c01b6144bce59fb65207170"
     }
   ]
 }
