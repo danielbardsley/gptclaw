@@ -163,3 +163,29 @@ markers stop materialization and require a reviewed diff/recovery; no overwrite
 or repair mode exists. Preserve local adaptations, unrelated skills and generated
 projects when rolling back source. Existing projects require separate adoption.
 Client discovery and actual runtime/device acceptance remain separate evidence.
+
+## Production skills
+
+Engineering bundle 1.3.0 adds an explicit `production` capability. Planning
+bootstrap accepts `--capability production`. Catalogue creation leaves both
+production packages inactive for every application family. From either kind
+of generated project, preview the additions and review the intended paths.
+Apply only for an authorized adoption.
+
+```sh
+python3 .agents/materialize-skills.py --capability production --check
+python3 .agents/materialize-skills.py --capability production --apply
+```
+
+Review the two complete packages and updated selection hashes in a project
+PR. In a fresh session start with [assessment](assess-production-readiness.md).
+The copied readiness skill includes all six operator procedures. The release
+skill includes its product contract and release record. No provisioning,
+workflow installation, exposure or release follows from materialization.
+
+For projects without this capability, prepare a reviewed adoption diff from a
+pinned source. Compare paths and contents against both local packages before
+adding missing files. Keep project adaptations, creation provenance, unrelated
+skills and older local materializers intact. Do not replace a helper or bundle
+in isolation. Record the selected source revision, added file hashes, reviewed
+differences and local link checks. Verify discovery in a fresh supported client.

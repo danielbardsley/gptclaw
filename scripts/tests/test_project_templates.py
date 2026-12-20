@@ -190,7 +190,7 @@ class Tests(unittest.TestCase):
                                   template_version=release['version'])
                 root = result
                 record = json.loads((root/'docs/starter-guidance-provenance.json').read_text())
-                self.assertEqual(record['version'], '1.2.0')
+                self.assertEqual(record['version'], '1.3.0')
                 import hashlib
                 for target, item in record['files'].items():
                     self.assertEqual(item['sha256'], hashlib.sha256((root/target).read_bytes()).hexdigest())
@@ -225,6 +225,24 @@ class Tests(unittest.TestCase):
                 self.assertTrue((root/'docs/engineering/android-emulator.md').is_file())
                 self.assertEqual(json.loads((root/'.gptclaw/template-release.json').read_text()),
                                  templates.provenance(release))
+
+    def test_catalogue_production_opt_in_retains_preview_and_provenance(self):
+        import project_skills as skills
+        root = self.new(template='notes-postgres', template_version='1.2.0')
+        provenance = root / 'docs/starter-guidance-provenance.json'
+        self.assertEqual(json.loads(provenance.read_text())['capabilities'], ['runtime'])
+        original = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+        preview = skills.materialize(root, ['production'])
+        self.assertEqual(preview['status'], 'ready')
+        self.assertEqual(original, {p.relative_to(root): p.read_bytes() for p in root.rglob('*')
+                                    if p.is_file()})
+        applied = skills.materialize(root, ['production'], apply=True)
+        self.assertEqual(applied['add'], preview['add'])
+        self.assertEqual(applied['capabilities'], ['production', 'runtime'])
+        for path, content in original.items():
+            if path != Path(skills.SELECTION):
+                self.assertEqual((root / path).read_bytes(), content, path)
+        self.assertFalse((root / '.github/workflows/launch.yml').exists())
 
     def test_missing_guidance_prevents_publication(self):
         (self.repo/'templates/projects/engineering/mobile-standards.md').unlink()

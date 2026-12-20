@@ -1,0 +1,57 @@
+name: Reviewed Terraform release
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [plan, apply, observe]
+        required: true
+      target:
+        type: choice
+        options: [staging, production, foundation]
+        required: true
+      request_id:
+        type: string
+        required: true
+      run_id:
+        description: HCP run ID for apply or optional observation
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  attestations: read
+
+concurrency:
+  group: terraform-${{ inputs.target }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ format('{0}-{1}', inputs.target, inputs.operation == 'apply' && 'apply' || 'plan') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify committed scope and follow one remote Terraform run
+        env:
+          OPERATION: ${{ inputs.operation }}
+          TARGET: ${{ inputs.target }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          HCP_TOKEN: ${{ secrets.HCP_TOKEN }}
+          HCP_ORG: ${{ vars.HCP_ORG }}
+          HCP_WORKSPACE: ${{ vars.HCP_WORKSPACE }}
+          HCP_WORKSPACE_ID: ${{ vars.HCP_WORKSPACE_ID }}
+          REGISTRATION_SHA: ${{ vars.REGISTRATION_SHA }}
+          FOUNDATION_ACCOUNT: ${{ vars.FOUNDATION_ACCOUNT }}
+          FOUNDATION_REGION: ${{ vars.FOUNDATION_REGION }}
+        run: python3 -B release.py "$OPERATION" "$TARGET" "$REQUEST_ID" "$RUN_ID"

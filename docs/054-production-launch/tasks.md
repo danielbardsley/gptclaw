@@ -1,6 +1,6 @@
 # TASKS-054 — Production launch pattern
 
-**Draft** · 2026-12-20 · Owned by the project owner
+**Implementation in progress** · 2026-12-20 · Owned by the project owner
 
 [Specification](spec.md) · [Technical design](technical-design.md)
 
@@ -10,9 +10,9 @@
   production backlog and latest initiative numbers. Draft the pattern and
   record both owner requirements. GitHub Actions initiates Terraform for
   every production asset. One AWS account supports multiple projects.
-- [ ] **T02** Project owner reviews the scope and proposed defaults and
-  records implementation authorization. Define pilot selection and operational
-  scope separately. No live actions follow from approval of the documents alone.
+- [x] **T02** The project owner requested implementation of SPEC-054 on
+  2026-12-20. No specific pilot, live infrastructure, external mail, exposure
+  or deployment was selected or authorized.
 
 ## Build the shortest path to the first demonstration
 
@@ -88,8 +88,7 @@ platform improvements out of this sequence.
 
 ## Handover
 
-The next decision belongs to the project owner at T02. Implementation, CI for
-that implementation, rehearsal and product launches are pending. Defer additional
+Source implementation is in progress. Rehearsal and product launches are pending. Defer additional
 provider variants and multi-region designs until a selected product needs them.
 Reassess priorities if successive changes do not advance the demonstration.
 Never defer a required security, privacy, recovery or data-integrity check.

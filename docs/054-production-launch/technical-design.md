@@ -1,6 +1,6 @@
 # TDD-054 — Production launch pattern
 
-**Proposed** · 2026-12-20 · Owned by the project owner
+**Implementation in progress** · 2026-12-20 · Owned by the project owner
 
 [SPEC-054](spec.md) · [Tasks](tasks.md) · [Stage 15](../platform/sequence.md#15-add-product-specific-production-and-mobile-releases)
 

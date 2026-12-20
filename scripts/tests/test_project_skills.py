@@ -52,7 +52,7 @@ class SkillDeliveryTests(unittest.TestCase):
 
     def test_preview_is_no_write_and_apply_retries_are_noop(self):
         before = self.snapshot()
-        caps = ['runtime', 'android', 'native-build']
+        caps = ['runtime', 'android', 'native-build', 'production']
         preview = skills.materialize(self.root, caps)
         self.assertEqual(before, self.snapshot())
         applied = skills.materialize(self.root, caps, True)
@@ -70,6 +70,67 @@ class SkillDeliveryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)['status'], 'materialized')
         self.assertTrue((self.root / '.agents/skills/gptclaw-android-operation/references/device.md').is_file())
+
+    def test_portable_production_opt_in_has_complete_hashed_packages(self):
+        names = {'gptclaw-production-readiness', 'gptclaw-release-promotion'}
+        expected = {path for path in skills.inventory() if Path(path).parts[2] in names}
+        self.assertEqual(len(expected), 10)
+        self.assertFalse(set(self.selection()['packages']) & names)
+        original = self.snapshot()
+
+        def standalone(mode):
+            result = subprocess.run(
+                [sys.executable, '-I', str(self.root / skills.HELPER),
+                 '--capability', 'production', mode],
+                cwd=self.root, capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        for path in expected:
+            self.assertFalse((self.root / path).exists())
+        self.assertEqual(set(standalone('--check')['add']), expected)
+        self.assertEqual(original, self.snapshot())
+        self.assertEqual(set(standalone('--apply')['add']), expected)
+        selected = self.selection()
+        self.assertEqual(set(selected['packages']), skills.COMMON | names)
+        resources = {p: (self.root / p).read_bytes() for p in expected}
+        skills.validate_links(resources)
+        for path, content in resources.items():
+            self.assertEqual(content, self.read(path))
+            self.assertEqual(selected['files'][path], skills.digest(content))
+        self.assertEqual(set(self.snapshot()) - set(original), expected)
+        after = self.snapshot()
+        self.assertEqual(standalone('--apply')['status'], 'unchanged')
+        self.assertEqual(after, self.snapshot())
+
+    def test_production_adoption_refuses_collision_and_preserves_adaptations(self):
+        path = self.root / '.agents/skills/gptclaw-release-promotion/SKILL.md'
+        path.parent.mkdir()
+        path.write_text('project release process')
+        before = self.snapshot()
+        for apply in (False, True):
+            with self.assertRaisesRegex(ValueError, 'collision'):
+                skills.materialize(self.root, ['production'], apply)
+            self.assertEqual(before, self.snapshot())
+        path.unlink()
+        path.parent.rmdir()
+        skills.materialize(self.root, ['production'], True)
+        runbook = self.root / '.agents/skills/gptclaw-production-readiness/runbooks/recover-production.md'
+        runbook.write_text('locally adapted recovery')
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'Adapted active skill'):
+            skills.materialize(self.root, ['production'], True)
+        self.assertEqual(before, self.snapshot())
+
+    def test_missing_production_runbook_rejected_before_activation(self):
+        path = self.root / skills.BUNDLE
+        bundle = json.loads(path.read_text())
+        del bundle['files']['.agents/skills/gptclaw-production-readiness/runbooks/launch-production.md']
+        path.write_bytes(skills.encode(bundle))
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            skills.materialize(self.root, ['production'], True)
+        self.assertEqual(before, self.snapshot())
 
     def test_current_capabilities_never_removed(self):
         skills.materialize(self.root, ['android'], True)

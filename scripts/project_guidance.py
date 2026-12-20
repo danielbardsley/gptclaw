@@ -98,6 +98,19 @@ python3 .agents/materialize-skills.py --capability runtime --capability android 
 python3 .agents/materialize-skills.py --capability runtime --capability android --capability native-build --apply
 ```
 
+Production guidance is always opt-in. For an authorized project adoption,
+preview the exact added paths, then apply to the project only after review.
+
+```sh
+python3 .agents/materialize-skills.py --capability production --check
+python3 .agents/materialize-skills.py --capability production --apply
+```
+
+This adds `gptclaw-production-readiness` with six runbooks and
+`gptclaw-release-promotion` with the release contract and record. Start at
+`.agents/skills/gptclaw-production-readiness/runbooks/assess-production-readiness.md`.
+The skills supply no pipeline, credentials or permission to deploy.
+
 Choose only applicable flags. Selection adds packages and never removes them.
 The local versioned bundle and helper need no original checkout or network.
 Selection provenance records current capabilities and active file hashes in

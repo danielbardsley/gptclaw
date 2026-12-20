@@ -1,0 +1,456 @@
+{
+  "workspace": "alpha-staging",
+  "plan_sha256": "6640af6caec381529a0b06a5b166db519aa87b68be7becc15dc0df9170e97fe7",
+  "instances": {
+    "aws_acm_certificate.site[\"us-east-1\"]": {
+      "id": "fixture-0",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_acm_certificate_validation.site[\"us-east-1\"]": {
+      "id": "fixture-1",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_log_group.tasks[0]": {
+      "id": "fixture-2",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"certificate-us-east-1\"]": {
+      "id": "fixture-3",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"connections-primary\"]": {
+      "id": "fixture-4",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"errors\"]": {
+      "id": "fixture-5",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"feedback\"]": {
+      "id": "fixture-6",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"latency\"]": {
+      "id": "fixture-7",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_cloudwatch_metric_alarm.service[\"storage-primary\"]": {
+      "id": "fixture-8",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_db_instance.database[\"primary\"]": {
+      "id": "fixture-9",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_db_parameter_group.postgres[0]": {
+      "id": "fixture-10",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_db_subnet_group.private[0]": {
+      "id": "fixture-11",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_ecs_cluster.product[0]": {
+      "id": "fixture-12",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_ecs_task_definition.app[\"blue\"]": {
+      "id": "fixture-13",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_ecs_task_definition.migration[0]": {
+      "id": "fixture-14",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_eip.egress[\"0\"]": {
+      "id": "fixture-15",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_eip.egress[\"1\"]": {
+      "id": "fixture-16",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role.product[\"blue\"]": {
+      "id": "fixture-17",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role.product[\"execution\"]": {
+      "id": "fixture-18",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role.product[\"migration-execution\"]": {
+      "id": "fixture-19",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role.product[\"scheduler\"]": {
+      "id": "fixture-20",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role_policy.execution[\"execution\"]": {
+      "id": "fixture-21",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role_policy.execution[\"migration-execution\"]": {
+      "id": "fixture-22",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_iam_role_policy.schedule[0]": {
+      "id": "fixture-23",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_internet_gateway.public[0]": {
+      "id": "fixture-24",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_lb.app[0]": {
+      "id": "fixture-25",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_lb_listener.https[0]": {
+      "id": "fixture-26",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_lb_listener_rule.probe[\"blue\"]": {
+      "id": "fixture-27",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_lb_target_group.app[\"blue\"]": {
+      "id": "fixture-28",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_nat_gateway.egress[\"0\"]": {
+      "id": "fixture-29",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_nat_gateway.egress[\"1\"]": {
+      "id": "fixture-30",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route.default[\"public-0\"]": {
+      "id": "fixture-31",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route.default[\"public-1\"]": {
+      "id": "fixture-32",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route.default[\"tasks-0\"]": {
+      "id": "fixture-33",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route.default[\"tasks-1\"]": {
+      "id": "fixture-34",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.challenge": {
+      "id": "fixture-35",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.dkim[0]": {
+      "id": "fixture-36",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.dkim[1]": {
+      "id": "fixture-37",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.dkim[2]": {
+      "id": "fixture-38",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.dmarc[0]": {
+      "id": "fixture-39",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.envelope[0]": {
+      "id": "fixture-40",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route53_record.spf[0]": {
+      "id": "fixture-41",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"database-0\"]": {
+      "id": "fixture-42",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"database-1\"]": {
+      "id": "fixture-43",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"public-0\"]": {
+      "id": "fixture-44",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"public-1\"]": {
+      "id": "fixture-45",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"tasks-0\"]": {
+      "id": "fixture-46",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table.tier[\"tasks-1\"]": {
+      "id": "fixture-47",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"database-0\"]": {
+      "id": "fixture-48",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"database-1\"]": {
+      "id": "fixture-49",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"public-0\"]": {
+      "id": "fixture-50",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"public-1\"]": {
+      "id": "fixture-51",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"tasks-0\"]": {
+      "id": "fixture-52",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_route_table_association.tier[\"tasks-1\"]": {
+      "id": "fixture-53",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_scheduler_schedule.migration[0]": {
+      "id": "fixture-54",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_scheduler_schedule_group.migration[0]": {
+      "id": "fixture-55",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret.application[\"migrator\"]": {
+      "id": "fixture-56",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret.application[\"runtime\"]": {
+      "id": "fixture-57",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret.application[\"users\"]": {
+      "id": "fixture-58",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret_version.application[\"migrator\"]": {
+      "id": "fixture-59",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret_version.application[\"runtime\"]": {
+      "id": "fixture-60",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_secretsmanager_secret_version.application[\"users\"]": {
+      "id": "fixture-61",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_security_group.tier[\"database\"]": {
+      "id": "fixture-62",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_security_group.tier[\"entry\"]": {
+      "id": "fixture-63",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_security_group.tier[\"tasks\"]": {
+      "id": "fixture-64",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sesv2_configuration_set.mail[0]": {
+      "id": "fixture-65",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sesv2_configuration_set_event_destination.feedback[0]": {
+      "id": "fixture-66",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sesv2_email_identity.sender[0]": {
+      "id": "fixture-67",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sesv2_email_identity_mail_from_attributes.sender[0]": {
+      "id": "fixture-68",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sns_topic.feedback[0]": {
+      "id": "fixture-69",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sns_topic_policy.feedback[0]": {
+      "id": "fixture-70",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sns_topic_subscription.feedback[0]": {
+      "id": "fixture-71",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sqs_queue.feedback[0]": {
+      "id": "fixture-72",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_sqs_queue_policy.feedback[0]": {
+      "id": "fixture-73",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"database-0\"]": {
+      "id": "fixture-74",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"database-1\"]": {
+      "id": "fixture-75",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"public-0\"]": {
+      "id": "fixture-76",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"public-1\"]": {
+      "id": "fixture-77",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"tasks-0\"]": {
+      "id": "fixture-78",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_subnet.tier[\"tasks-1\"]": {
+      "id": "fixture-79",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc.product[0]": {
+      "id": "fixture-80",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_egress_rule.application[0]": {
+      "id": "fixture-81",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_egress_rule.postgres[0]": {
+      "id": "fixture-82",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_egress_rule.service_apis[0]": {
+      "id": "fixture-83",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_ingress_rule.application[0]": {
+      "id": "fixture-84",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_ingress_rule.https[0]": {
+      "id": "fixture-85",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_vpc_security_group_ingress_rule.postgres[0]": {
+      "id": "fixture-86",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_wafv2_ip_set.tester": {
+      "id": "fixture-87",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_wafv2_web_acl.site": {
+      "id": "fixture-88",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    },
+    "aws_wafv2_web_acl_association.regional[0]": {
+      "id": "fixture-89",
+      "github_run": "101",
+      "hcp_run": "run-synthetic"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # SPEC-054 — Taking a private application to production
 
-**Draft** · 2026-12-20 · Owned by the project owner
+**Implementation in progress** · 2026-12-20 · Owned by the project owner
 
 [Technical design](technical-design.md) · [Tasks](tasks.md) ·
 [Production catalogue](../platform/features.md#16-production-promotion) ·
@@ -19,8 +19,8 @@ created through Terraform initiated by GitHub Actions**, with remote plans and
 applies in HCP Terraform. **One AWS account must support multiple independent
 projects.** Adding a product must preserve running products and their data.
 
-Only planning is authorized. This draft authorizes no implementation,
-provisioning, public exposure, mail delivery or promotion.
+The project owner authorized implementation on 2026-12-20. Live provisioning,
+public exposure, real mail delivery and promotion remain separately scoped.
 
 ## What GptClaw will deliver
 
@@ -92,7 +92,6 @@ product still needs its own launch evidence.
 
 ## Decisions and completion
 
-The project owner reviews this scope and authorizes implementation separately.
 The proposed defaults are ECS on Fargate, RDS PostgreSQL and Amazon SES, with
 CloudFront where justified. Before a live rehearsal the project owner selects
 the pilot repositories, shared account, region, domains, test mailboxes,
