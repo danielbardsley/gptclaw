@@ -1,7 +1,7 @@
 # GptClaw Platform Feature Catalogue
 
 - **Status:** Directional backlog; not a specification
-- **Last updated:** 2026-12-16 (America/New_York)
+- **Last updated:** 2026-12-20 (America/New_York)
 - **Architecture:** [GptClaw platform architecture](./architecture.md)
 - **Mobile delivery track:** [React Native / Expo sequence](./sequence-mobile.md)
 
@@ -270,18 +270,26 @@ account changes or publication.
 
 ## 16. Production promotion
 
+[SPEC-054](../054-production-launch/spec.md) selects the reusable parts of
+PRD-001–009, PRD-011 and PRD-012. It proposes runbooks and skills for launching
+multiple projects in one AWS account. All production assets must be created
+through GitHub Actions and HCP Terraform. Adoption, live infrastructure and
+promotion remain separate decisions for each product.
+
 | ID | Feature | Priority | Status | Intended outcome |
 |---|---|---:|---|---|
-| PRD-001 | Production architecture template | 6 | Candidate | Choose managed AWS targets, data, networking, scaling, observability, and recovery from product requirements. |
-| PRD-002 | Per-project HCP workspace | 6 | Candidate | Give each production environment isolated state, variables, OIDC roles, approvals, and drift visibility. |
-| PRD-003 | Artifact build and registry | 5 | Candidate | Build immutable images/assets once, scan and attest them, then promote the same artifact. |
-| PRD-004 | Environment promotion | 6 | Candidate | Move accepted revisions through preview/staging/production with explicit approval and provenance. |
-| PRD-005 | Domain and TLS management | 6 | Candidate | Manage DNS, certificates, redirects, and ownership verification through Terraform. |
-| PRD-006 | Production secrets | 6 | Candidate | Provision and rotate production secrets without exposing them to development or GitHub logs. |
-| PRD-007 | Database deployment | 6 | Candidate | Provision managed PostgreSQL, networking, migrations, backups, monitoring, and recovery controls. |
-| PRD-008 | Rollback and roll-forward | 6 | Candidate | Restore a prior artifact or complete a corrective release without ambiguous state. |
-| PRD-009 | Production smoke tests | 6 | Candidate | Verify health, critical journeys, observability, and rollback readiness after deployment. |
+| PRD-001 | Production architecture template | 6 | Draft | Choose managed AWS targets, data, networking, scaling, observability, and recovery from product requirements. |
+| PRD-002 | Per-project HCP workspace | 6 | Draft | Give each production environment isolated state, variables, OIDC roles, approvals, and drift visibility. |
+| PRD-003 | Artifact build and registry | 5 | Draft | Build immutable images/assets once, scan and attest them, then promote the same artifact. |
+| PRD-004 | Environment promotion | 6 | Draft | Move accepted revisions through preview/staging/production with explicit approval and provenance. |
+| PRD-005 | Domain and TLS management | 6 | Draft | Manage DNS, certificates, redirects, and ownership verification through Terraform. |
+| PRD-006 | Production secrets | 6 | Draft | Provision and rotate production secrets without exposing them to development or GitHub logs. |
+| PRD-007 | Database deployment | 6 | Draft | Provision managed PostgreSQL, networking, migrations, backups, monitoring, and recovery controls. |
+| PRD-008 | Rollback and roll-forward | 6 | Draft | Restore a prior artifact or complete a corrective release without ambiguous state. |
+| PRD-009 | Production smoke tests | 6 | Draft | Verify health, critical journeys, observability, and rollback readiness after deployment. |
 | PRD-010 | Production incident mode | 6 | Deferred | Provide time-bounded, audited diagnosis without granting the development agent standing production administration. |
+| PRD-011 | Production application email | 6 | Draft | Replace captured mail with verified transactional sending, monitored replies or inbound processing, delivery checks and suppression. |
+| PRD-012 | Shared AWS account foundation | 6 | Draft | Onboard multiple projects into one account with independent deployments, data, state and roles. Review shared capacity and prove isolation through recovery and retirement. |
 
 ## 17. Suggested specification sequence
 
@@ -308,10 +316,9 @@ Recommended sequence:
 2. **Controlled updates and release visibility when needed:** select MOB-007 and
    useful MOB-009 slices after binary/runtime identities are proven. Full dashboard
    build controls and general secret/job managers are not installation prerequisites.
-3. **Product production delivery:** once audience and availability needs are known,
-   select PRD-001 and the required isolated AWS API/database, authentication, secrets,
-   recovery and promotion slices; authorize store testing/submission separately.
-   Private app installs do not establish production readiness.
+3. **Product production delivery:** review [SPEC-054](../054-production-launch/spec.md)
+   for the shared account pattern. Select production services, launch controls
+   and recovery objectives for each product. Authorize store submission separately.
 
 Keep operational obligations visible alongside app work: resolve the five host
 source-channel exceptions before November 1, record overdue backup retention

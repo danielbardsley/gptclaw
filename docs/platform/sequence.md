@@ -2,7 +2,7 @@
 
 - **Status:** Recommended delivery order; not implementation authorization
 - **Owner:** Daniel
-- **Last updated:** 2026-10-13 (America/New_York)
+- **Last updated:** 2026-12-20 (America/New_York)
 - **Feature definitions and current status:** [Feature catalogue](./features.md)
 - **Architecture:** [Platform architecture](./architecture.md)
 - **Selected mobile track:** [React Native / Expo delivery sequence](./sequence-mobile.md)
@@ -271,12 +271,18 @@ are candidates. It is not a prerequisite for local development or production.
 
 ## 15. Add product-specific production and mobile releases
 
+The [SPEC-054 draft](../054-production-launch/spec.md) covers the reusable AWS
+launch pattern, runbooks and skills. GitHub Actions must initiate Terraform
+creation of every production asset through HCP Terraform.
+
 | Features | Delivery and exit evidence |
 |---|---|
 | PRD-001, SEC-008 — production architecture and credential isolation | Select each product's deployment/data/recovery design and isolate production identities from development processes. Apply SEC-010 review before launch. |
+| PRD-012 — shared account foundation | Register projects in one AWS account. Check ownership, isolation and capacity. Rehearse a second project and independent recovery before accepting the pattern. |
 | PRD-002 — per-project HCP workspace | Deliver isolated state, workload identities, environment gates, and drift visibility through reviewed infrastructure. |
 | PRD-003 — immutable artifact build and registry | Build, scan, attest, and retain artifacts for promotion without rebuilding between environments. |
 | PRD-006, PRD-005, PRD-007 — production secrets, domains/TLS, databases | Provision the product's required services through its protected pipeline. Database deployment is conditional on product need and requires migration/recovery gates. |
+| PRD-011 — application mail | Where needed, replace capture with verified delivery, test replies or receipt processing and rehearse suppression and shutdown. |
 | PRD-008, PRD-009 — rollback/roll-forward and smoke tests | Implement and rehearse recovery plus health/journey checks before enabling production promotion. |
 | PRD-004, AGT-007 — environment promotion and release-skill acceptance | Deliver the reviewed promotion interface, rehearse it in isolated non-production, and complete the skill's pending live acceptance. Actual production promotion requires its own concrete authorization. |
 | MOB-006, MOB-007 — EAS Build/Submit and Update policy | For mobile products, deliver signed release artifacts, approved submissions, runtime/channel compatibility, rollout, and rollback using the mobile credential/environment boundaries. This track can proceed independently of unneeded AWS product resources. |
