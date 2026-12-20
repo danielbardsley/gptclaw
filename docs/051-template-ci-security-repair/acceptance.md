@@ -57,9 +57,13 @@ Local evidence for 1.2.1 on December 20, 2026 follows.
 
 The separate [host profile check](https://github.com/danielbardsley/gptclaw/actions/runs/50677690010/job/156375964499)
 reports expired channel approvals for SSM, AWS CLI, Tailscale, CloudWatch and
-Codex as of December 18. They require a separate host tooling decision.
-This change neither renews those approvals nor deploys a provider or migrates
-an existing application.
+Codex as of December 18. The follow-up [host source repair](../015-host-tool-profile/acceptance.md)
+removes those exceptions without a deployment or application migration.
+
+On `4f8418e`, all 12 [quality matrix jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684350888),
+eight [private application jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684350869)
+and the [dashboard](https://github.com/danielbardsley/gptclaw/actions/runs/50684350877)
+passed. This includes the static export and browser checks.
 
 ### Catalogue and mobile packaging checks
 

@@ -3,7 +3,7 @@
 - **Status:** Deployed; remaining acceptance pending
 - **Owner:** Daniel
 - **Feature catalogue:** SYS-004
-- **Last updated:** 2026-10-09 (America/New_York)
+- **Last updated:** 2026-12-20 (America/New_York)
 - **Design:** [TDD-015](technical-design.md)
 - **Tasks:** [TASKS-015](tasks.md)
 - **Context:** [Architecture](../platform/architecture.md), sections 10 and 14;
@@ -22,6 +22,14 @@ Daniel authorized implementation with “Implement SYS-004” on October 1, 2026
 approved retaining the five existing upstream channels through November 1, 2026.
 Implementation is authorized; merge, deployment and deployed acceptance remain
 pending. See the [acceptance record](acceptance.md).
+
+### December 20, 2026 source review
+
+The project owner requested a fix for the expired approvals blocking
+[PR #135](https://github.com/danielbardsley/gptclaw/pull/135). The source
+change below retires all five exceptions. The October deployment record
+applies to the earlier profile. Review, rollout and live acceptance of the
+new sources remain separate.
 
 ## Baseline and scope
 
@@ -152,15 +160,16 @@ merged implementation and all required deployed criteria pass.
 
 ## Decisions and completion
 
-The approved baseline uses distribution-maintained apt packages with observed
-versions, not an immutable snapshot of OS dependencies. Daniel approved temporary
-existing-channel exceptions for SSM's snap fallback, AWS CLI, Tailscale, CloudWatch
-Agent and Codex on October 1, 2026, through November 1, 2026 (America/New_York).
-Each profile entry records Daniel as owner, its scope/reason and the removal step:
-replace it with a reviewed versioned source before expiry. Validation blocks new
-provisioning after expiry; operator follow-through is required, and running tools
-are not automatically stopped. No approval for new upstream channels is implied.
-The [runbook](../../runbooks/manage-host-tools.md) records component dispositions.
+The project owner approved the five historical channels through November 1
+and again from December 11 through December 18, 2026 (America/New_York).
+Both approvals have expired. The December 20 change supersedes the temporary
+channel option in HTP-002 for this profile. Version 1 now rejects all channel
+policies and requires null exceptions. The Ubuntu image supplies the SSM snap.
+Bootstrap must verify its publisher, service and version, failing if absent
+or ambiguous. The other four specialized tools require exact versioned URLs,
+SHA-256 verification before use and matching installed versions. Approved
+distribution packages and snap updates stay under OS control. See the
+[runbook](../../runbooks/manage-host-tools.md) for maintenance and rollback.
 
 Deliver the profile/schema, provisioning integration, tests, receipt, operator
 runbook and acceptance record. Acceptance of SYS-004 does not accept SYS-001's

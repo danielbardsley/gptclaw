@@ -14,5 +14,5 @@
   eleven 1.2.1 successors. Preserve old release bytes and exact selection.
 - [x] Update the ledger, source default, private integrations and runbooks.
   Test the mobile patch restrictions, preview copies and native archives.
-- [ ] Confirm complete generation, matrix and private integration results on the
-  PR head. Track the separate host profile blocker in [acceptance](acceptance.md).
+- [x] Confirm complete generation, matrix and private integrations on `4f8418e`.
+  See [acceptance](acceptance.md) for the separate host profile repair.

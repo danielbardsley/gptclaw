@@ -1,8 +1,8 @@
 # TDD-015: Host Tool Profile
 
-- **Status:** Implemented for review; not deployed
+- **Status:** December source changes in review
 - **Owner:** Daniel
-- **Last updated:** 2026-10-01 (America/New_York)
+- **Last updated:** 2026-12-20 (America/New_York)
 - **Specification:** [SPEC-015](spec.md)
 - **Tasks:** [TASKS-015](tasks.md)
 - **Evidence:** [Acceptance status](acceptance.md)
@@ -10,13 +10,13 @@
 ## Implementation
 
 The authoritative [profile](../../infra/dev-host/host-tools.json) uses version-1
-JSON for Ubuntu 24.04 amd64. Its 17 records cover the 12 existing explicit apt
+JSON for Ubuntu 24.04 amd64. Its 26 records cover the 21 existing explicit apt
 packages and five specialized bootstrap components. Each declares purpose,
 capability owner, adapter, identity, source, version policy and verification.
 The [structural schema](../../infra/dev-host/host-tools.schema.json) is supplemented
 by the [stdlib validator](../../infra/dev-host/lib/host_tools.py): strict JSON
 parsing, duplicate keys/IDs, package ownership, safe arguments, fixed source and
-identity matching, required bootstrap consumers and exception dates. No field is
+identity matching and required bootstrap consumers. No field is
 shell text. The same validator runs in repository checks and before provisioning.
 Python 3 on the Noble image is checked before installation; there is no fallback
 package list to bootstrap the parser.
@@ -39,24 +39,19 @@ is an operational guard, not a sandbox against an administrator editing code.
 | Adapter | Installation/verification behavior |
 |---|---|
 | apt | Profile-owned package arguments; distribution-maintained or exact policy; validate selected missing-package version against official Noble archive/security origins; installed matching packages remain untouched. Verify installed dpkg status/version. |
-| SSM | Detect exactly one loaded dpkg/snap unit and verify agent version; absence uses the explicitly declared stable snap channel. Two loaded variants fail instead of choosing one. |
-| AWS CLI | Verify canonical executable/version; absent tool uses approved channel zip or exact versioned URL plus SHA-256 before extraction. Unknown existing installation trees fail. Fresh installer subprocess uses umask 022 without changing bootstrap umask 027. Final receipt requires matching CLI version execution as forge after account creation. |
-| Tailscale | Verify canonical executable/version; absence uses the existing official installer. Enrollment/service configuration remains in bootstrap. |
-| CloudWatch | Verify dpkg installed status/version; absence uses existing official deb; an untracked existing installation directory fails. Existing logging configuration remains in bootstrap. |
-| Codex | Verify its canonical user executable/version as `forge`; absence downloads the existing installer and runs it as `forge`, preserving user-scoped installation. |
+| SSM | Verify the single preinstalled Ubuntu AMI snap. Require a loaded snap unit, no deb unit, the AWS publisher and agreement between snap metadata and the agent binary. Stop on absence or conflict. |
+| AWS CLI | Verify the exact zip before extraction. Refuse unknown installation trees. Restrict umask 022 to the unzip and installer subprocesses. Verify the canonical binary again as `forge` before publishing a receipt. |
+| Tailscale | Install the pinned Noble amd64 deb directly. Verify dpkg status and compare the executable and package versions. Keep service setup and enrollment in bootstrap. |
+| CloudWatch | Verify dpkg status and the full Debian version. Only the upstream release directory omits the Debian revision. Refuse existing untracked installations and keep logging configuration in bootstrap. |
+| Codex | Extract the entire pinned Linux musl package as `forge` to a newly created version directory. Create the standalone links without overwriting existing paths. Verify the user executable as `forge`. |
 
-Daniel explicitly approved the five existing channels through November 1, 2026
-(America/New_York). Each profile exception includes owner, scope, reason, approval,
-expiry and removal. Version selection is transparent, not immutable: channel
-installers retain their upstream behavior and distribution packages may change.
-Existing matching installs are not reinstalled or automatically upgraded. Exact
-policy currently supports apt and AWS CLI only; other versioned sources require
-reviewed adapter work. This avoids inventing artifact URLs for unsupported pins.
-
-Downloads require HTTPS, have a deadline and fail without source fallback. Exact
-AWS archives must match the declared digest before extraction. Subprocesses use
-argument arrays, fixed adapters and a timeout; raw output is captured rather than
-copied to bootstrap logs. Version parsers produce only bounded receipt values.
+The [source decisions](../../runbooks/manage-host-tools.md#review-the-image-and-update-pins)
+remove all five mutable installers. The schema and helper refuse channel
+policies and require null exceptions. The four download adapters derive
+the only permitted URL from the exact version. HTTPS downloads have a deadline
+and must match the declared SHA-256 before use. The profile contains the
+selected versions and digests. The helper contains the allowed source patterns
+and fixed argument vectors. Failed commands produce bounded diagnostics.
 Unknown/partial installations or exact-version mismatches fail without automatic
 uninstall, downgrade, tree replacement or broad cleanup.
 
@@ -64,8 +59,8 @@ The bootstrap no longer has an independent package/install list. Required consum
 checks in the validator protect existing phases; retiring a required capability
 needs a coordinated consumer change. Extra apt entries can be retired without
 live-host removal, although AMI/transitive dependencies may retain the package.
-The separate pinned AGENTS installer is unchanged. Podman is not added; SYS-001
-will supply its approved profile entries and own runtime configuration/acceptance.
+The pinned AGENTS installer is unchanged. SYS-001 owns the rootless toolchain
+configuration and runtime acceptance.
 
 ## Ordering, failure and receipt
 
@@ -74,7 +69,7 @@ success files before parser/profile checks, then invokes the fixed phase adapter
 Base packages precede account setup; Codex follows `forge` creation and the
 separately reviewed host-policy installation. Existing service setup stays in its
 original phases. Each helper invocation validates the whole profile and checks
-target OS/architecture. Expiry is checked against America/New_York calendar dates.
+target OS/architecture. Moving a historical expiry date cannot enable a channel.
 
 The final phase rechecks every component and atomically writes
 `/var/lib/gptclaw/host-tools.json` with canonical profile SHA-256, deployment SHA,
@@ -88,7 +83,7 @@ tool verification, not ongoing drift or feature behavior.
 ## Verification and operation
 
 [Offline tests](../../scripts/tests/test_host_tools.py) exercise strict parsing,
-source/version refusal, exception expiry, installer failures, digest failure before
+source/version refusal, rejection of channel waivers, installer failures, digest failure before
 execution, existing-state conflicts, Codex identity, repeat/retirement behavior,
 interrupted writes and failed final receipt publication. All installers, network
 and systemd interactions are fake and filesystem fixtures are task-owned.
@@ -98,16 +93,16 @@ replacement wiring and compressed payload size. Repository checks include the
 same profile validator and focused test suite.
 
 The [runbook](../../runbooks/manage-host-tools.md) defines the version-1 fields,
-change workflow, channel exceptions, receipt inspection and retirement. Deployment
+pin updates, image prerequisites, receipt inspection and retirement. Deployment
 requires a reviewed protected plan, suitable recovery point and Daniel's specific
 authorization/window, following [host recovery](../../runbooks/recover-dev-host.md).
 Post-replacement acceptance must verify SSM/private SSH, original project volume
 UUID/ownership and matching receipt; none has been claimed locally.
 
 Rollback uses a reviewed revert through the pipeline and can replace compute
-again. Check older package/source availability and exception expiry first; absence
-blocks rollback pending a reviewed alternative. Channel-selected versions are not
-byte-identical rebuilds. Preserve the protected project disk and do not attempt
+again. Verify availability of the proposed image and pinned artifacts.
+The expired profile cannot be used for rollback. Prepare a reviewed replacement
+if a pin is unavailable. Preserve the protected project disk and do not attempt
 live-host package removal or restoration of an entire user home.
 
 ## Traceability
@@ -122,4 +117,4 @@ live-host package removal or restoration of an entire user home.
 
 No component source decision remains pending for this implementation. Review,
 merge, deployment authorization and host acceptance remain separate gates.
-Daniel owns channel replacement before expiry and final acceptance.
+The project owner retains final acceptance.

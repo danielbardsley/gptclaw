@@ -53,11 +53,7 @@ log "status=succeeded"
 current_phase="ssm-agent"
 log "status=started"
 python3 /usr/local/libexec/gptclaw-host-tools phase ssm-agent
-if [ "$(systemctl show --property=LoadState --value amazon-ssm-agent.service)" = loaded ]; then
-  systemctl enable --now amazon-ssm-agent.service
-else
-  systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
-fi
+systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
 log "status=succeeded"
 
 current_phase="aws-cli"

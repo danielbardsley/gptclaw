@@ -10,7 +10,6 @@ import re
 import subprocess
 import tempfile
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
 
 PROFILE = Path('/etc/gptclaw/host-tools-profile.json')
 CONTEXT = Path('/etc/gptclaw/host-tools-context.json')
@@ -19,11 +18,11 @@ VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9.+:~_-]{0,127}\Z')
 PACKAGE = re.compile(r'[a-z0-9][a-z0-9+.-]{0,79}\Z')
 SOURCES = {
     'apt': 'ubuntu:noble',
-    'ssm': 'snap:amazon-ssm-agent/latest/stable',
-    'aws-cli': 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip',
-    'tailscale': 'https://tailscale.com/install.sh',
-    'cloudwatch': 'https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb',
-    'codex': 'https://chatgpt.com/codex/install.sh',
+    'ssm': 'ami:ubuntu-noble/amazon-ssm-agent',
+    'aws-cli': 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64-{}.zip',
+    'tailscale': 'https://pkgs.tailscale.com/stable/ubuntu/pool/tailscale_{}_amd64.deb',
+    'cloudwatch': 'https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/{}/amazon-cloudwatch-agent.deb',
+    'codex': 'https://github.com/openai/codex/releases/download/rust-v{}/codex-package-x86_64-unknown-linux-musl.tar.gz',
 }
 PHASES = ('base-packages', 'ssm-agent', 'aws-cli', 'tailscale', 'cloudwatch-agent', 'codex')
 ADAPTER_PHASE = dict(zip(SOURCES, PHASES))
@@ -63,9 +62,8 @@ def load(path):
         raise ProfileError('cannot read valid JSON') from None
 
 
-def validate(profile, today=None):
+def validate(profile):
     """Same validation in CI and bootstrap; no subprocesses or mutations."""
-    today = today or dt.datetime.now(ZoneInfo('America/New_York')).date()
     keys(profile, 'schema_version target components')
     require(type(profile['schema_version']) is int and profile['schema_version'] == 1,
             'unsupported schema version')
@@ -87,44 +85,34 @@ def validate(profile, today=None):
         require(c['verification'] == adapter + '-version', 'unsupported verification')
         v = c['version']
         keys(v, 'policy value sha256 exception')
-        require(v['policy'] in ('distribution', 'channel', 'exact'), 'unsupported version policy')
+        require(v['exception'] is None, 'channel exceptions retired')
         if adapter == 'apt':
             require(type(c['package']) is str and PACKAGE.fullmatch(c['package']), 'invalid package')
-            require(c['package'] not in packages, 'duplicate package ownership')
+            require(c['package'] not in packages | {'tailscale', 'amazon-cloudwatch-agent', 'amazon-ssm-agent'},
+                    'duplicate package ownership')
             packages.add(c['package'])
             require(v['policy'] in ('distribution', 'exact'), 'invalid apt policy')
-            require(v['sha256'] is None and v['exception'] is None, 'invalid apt metadata')
         else:
             require(c['package'] is None and adapter not in adapters, 'duplicate adapter ownership')
             adapters.add(adapter)
-            require(v['policy'] == 'channel' or
-                    (v['policy'] == 'exact' and adapter == 'aws-cli'),
+            require(v['policy'] == ('distribution' if adapter == 'ssm' else 'exact'),
                     'unsupported adapter policy')
-        if v['policy'] == 'channel':
-            require(v['value'] is None and v['sha256'] is None, 'invalid channel metadata')
-            e = v['exception']
-            keys(e, 'owner scope reason approved_on expires_on removal')
-            for val in e.values():
-                text(val)
-            require(e['owner'] == 'Daniel' and e['scope'] == c['id'], 'invalid exception ownership')
-            try:
-                approved, expires = (dt.date.fromisoformat(e[k]) for k in ('approved_on', 'expires_on'))
-            except ValueError:
-                raise ProfileError('invalid exception date') from None
-            require(approved <= today <= expires and approved < expires, 'exception unapproved or expired')
-        elif v['policy'] == 'exact':
-            require(type(v['value']) is str and VERSION.fullmatch(v['value']), 'invalid exact version')
-            require(v['exception'] is None, 'exact policy cannot have exception')
-            if adapter != 'apt':
-                require(type(v['sha256']) is str and re.fullmatch(r'[0-9a-f]{64}', v['sha256']),
-                        'missing artifact digest')
+        version = v['value']
+        if v['policy'] == 'exact':
+            require(type(version) is str and VERSION.fullmatch(version), 'invalid exact version')
         else:
-            require(v['value'] is None, 'invalid distribution version')
-        expected = SOURCES[adapter]
-        if v['policy'] == 'exact' and adapter == 'aws-cli':
-            require(re.fullmatch(r'2\.[0-9]+\.[0-9]+', v['value']), 'invalid AWS version')
-            expected = 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64-' + v['value'] + '.zip'
-        require(c['source'] == expected, 'unapproved source')
+            require(version is None, 'invalid distribution version')
+        if adapter in ('apt', 'ssm'):
+            require(v['sha256'] is None, 'invalid distribution metadata')
+        else:
+            require(type(v['sha256']) is str and re.fullmatch(r'[0-9a-f]{64}', v['sha256']),
+                    'missing artifact digest')
+            pattern = {'aws-cli': r'2\.[0-9]+\.[0-9]+',
+                       'cloudwatch': r'1\.[0-9]+\.[0-9]+b[0-9]+-1'}.get(adapter, r'[0-9]+\.[0-9]+\.[0-9]+')
+            require(re.fullmatch(pattern, version), 'unsupported release version')
+            if adapter == 'cloudwatch':
+                version = version.removesuffix('-1')
+        require(c['source'] == SOURCES[adapter].format(version), 'unapproved source')
     # These are consumers in bootstrap, not a second installation list. Retirement
     # requires changing the consuming phase and this contract in the same review.
     require(adapters == set(SOURCES) - {'apt'}, 'missing bootstrap component')
@@ -218,36 +206,37 @@ class Provisioner:
 
     def observe(self, c):
         a = c['adapter']
-        if a in ('apt', 'cloudwatch'):
-            package = c['package'] if a == 'apt' else 'amazon-cloudwatch-agent'
+        if a in ('apt', 'cloudwatch', 'tailscale'):
+            package = c['package'] or ('tailscale' if a == 'tailscale' else 'amazon-cloudwatch-agent')
             value = self.run(['dpkg-query', '-W', '-f=${db:Status-Status} ${Version}', package], optional=True)
             # dpkg may retain a successful query record for an absent package.
             if value is None or value == 'not-installed':
+                if a == 'tailscale':
+                    require(self.run(['test', '-e', '/usr/bin/tailscale'], optional=True) is None,
+                            'existing Tailscale installation conflicts')
                 return None
             require(value.startswith('installed '), 'existing package is not fully installed')
             value = value.split(' ', 1)[1]
+            if a == 'tailscale':
+                require(self.run(['/usr/bin/tailscale', 'version']).split('\n')[0] == value,
+                        'Tailscale binary and package differ')
         elif a == 'ssm':
-            # Check exact unit load state; list-unit-files can succeed on no matches.
-            commands = []
-            for unit, command in (
-                ('amazon-ssm-agent.service', ['/usr/bin/amazon-ssm-agent', '-version']),
-                ('snap.amazon-ssm-agent.amazon-ssm-agent.service', ['/snap/amazon-ssm-agent/current/amazon-ssm-agent', '-version']),
-            ):
-                state = self.run(['systemctl', 'show', '--property=LoadState', '--value', unit], optional=True)
-                if state == 'loaded':
-                    commands.append(command)
-            require(len(commands) <= 1, 'conflicting SSM installations')
-            if not commands:
-                return None
-            raw = self.run(commands[0])
-            match = re.search(r'([0-9]+(?:\.[0-9]+){2,})', raw)
-            require(match is not None, 'invalid SSM version')
-            return match[1]
-
+            # Noble supplies one SSM snap. Never replace a recovery agent or fetch a channel.
+            show = ['systemctl', 'show', '--property=LoadState', '--value']
+            require(self.run(show + ['amazon-ssm-agent.service']) == 'not-found', 'conflicting SSM installations')
+            require(self.run(show + ['snap.amazon-ssm-agent.amazon-ssm-agent.service']) == 'loaded',
+                    'required SSM snap absent')
+            rows = self.run(['snap', 'list', 'amazon-ssm-agent']).splitlines()
+            fields = rows[-1].split() if len(rows) == 2 else []
+            require(len(fields) == 6 and fields[0] == 'amazon-ssm-agent' and
+                    fields[4].rstrip('*✓') == 'aws-snap-publisher', 'invalid SSM snap')
+            value = fields[1]
+            raw = self.run(['/snap/amazon-ssm-agent/current/amazon-ssm-agent', '-version'])
+            require(re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', value) and raw == 'SSM Agent version: ' + value,
+                    'invalid SSM version')
         else:
             commands = {
                 'aws-cli': ['/usr/local/bin/aws', '--version'],
-                'tailscale': ['/usr/bin/tailscale', 'version'],
                 'codex': ['sudo', '-iu', 'forge', '/home/forge/.local/bin/codex', '--version'],
             }
             # Missing tool is allowed; an existing but failing binary is a conflict.
@@ -256,8 +245,7 @@ class Provisioner:
             if exists is None:
                 return None
             raw = self.run(commands[a])
-            pattern = {'aws-cli': r'^aws-cli/(2\.[0-9]+\.[0-9]+)',
-                       'tailscale': r'^([0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+:~_-]*)',
+            pattern = {'aws-cli': r'^aws-cli/(2\.[0-9]+\.[0-9]+)(?:\s|$)',
                        'codex': r'^codex(?:-cli)?\s+([0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+:~_-]*)'}[a]
             match = re.search(pattern, raw)
             require(match is not None, 'invalid tool version')
@@ -287,17 +275,16 @@ class Provisioner:
             package = c['package'] + ('=' + v['value'] if v['policy'] == 'exact' else '')
             self.run(['apt-get', 'install', '-y', '--no-install-recommends', '--', package])
         elif a == 'ssm':
-            self.run(['snap', 'install', 'amazon-ssm-agent', '--classic', '--channel=latest/stable'])
+            raise ProfileError('required SSM snap absent')
         else:
             with tempfile.TemporaryDirectory(prefix='gptclaw-tool-') as tmp:
                 artifact = Path(tmp) / 'artifact'
                 self.run(['curl', '--fail', '--silent', '--show-error', '--location',
                           '--proto', '=https', '--proto-redir', '=https', '--max-time', '300',
                           c['source'], '-o', str(artifact)])
-                if v['policy'] == 'exact':
-                    with artifact.open('rb') as stream:
-                        actual = hashlib.file_digest(stream, 'sha256').hexdigest()
-                    require(actual == v['sha256'], 'artifact integrity mismatch')
+                with artifact.open('rb') as stream:
+                    actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+                require(actual == v['sha256'], 'artifact integrity mismatch')
                 if a == 'aws-cli':
                     # Never overwrite an unrecognized existing installation tree.
                     require(self.run(['test', '-e', '/usr/local/aws-cli'], optional=True) is None,
@@ -305,18 +292,24 @@ class Provisioner:
                     self.run(['unzip', '-q', str(artifact), '-d', tmp], umask=0o022)
                     # Scope public tool permissions to this installer; retain bootstrap's 027.
                     self.run([str(Path(tmp) / 'aws/install')], umask=0o022)
-                elif a == 'cloudwatch':
-                    require(self.run(['test', '-e', '/opt/aws/amazon-cloudwatch-agent'], optional=True) is None,
-                            'existing CloudWatch installation conflicts')
+                elif a in ('cloudwatch', 'tailscale'):
+                    if a == 'cloudwatch':
+                        require(self.run(['test', '-e', '/opt/aws/amazon-cloudwatch-agent'], optional=True) is None,
+                                'existing CloudWatch installation conflicts')
                     self.run(['dpkg', '-i', str(artifact)])
-                elif a == 'tailscale':
-                    self.run(['sh', str(artifact)])
                 elif a == 'codex':
-                    # Downloaded script runs only as forge; tmp is traversable, artifact read-only.
+                    # Only forge extracts the verified package and owns its release links.
                     os.chmod(tmp, 0o755)
                     os.chmod(artifact, 0o644)
-                    self.run(['sudo', '-u', 'forge', '-H', 'env', 'CODEX_NON_INTERACTIVE=1',
-                              'CODEX_INSTALL_DIR=/home/forge/.local/bin', 'sh', str(artifact)])
+                    user = ['sudo', '-u', 'forge', '-H']
+                    base = '/home/forge/.codex/packages/standalone'
+                    release = base + '/releases/' + v['value'] + '-x86_64-unknown-linux-musl'
+                    self.run(user + ['mkdir', '-p', base + '/releases'])
+                    self.run(user + ['mkdir', release])
+                    self.run(user + ['tar', '-xzf', str(artifact), '--no-same-owner', '-C', release])
+                    self.run(user + ['ln', '-sT', 'bin/codex', release + '/codex'])
+                    self.run(user + ['ln', '-sT', release, base + '/current'])
+                    self.run(user + ['ln', '-sT', base + '/current/bin/codex', '/home/forge/.local/bin/codex'])
         self.verify(c)
 
     def phase(self, phase):

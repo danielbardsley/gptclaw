@@ -87,7 +87,9 @@ an appropriate completed snapshot before treating the host as protected storage.
 
 For SYS-004 replacements, follow [Manage the host tool profile](manage-host-tools.md)
 and compare the installed receipt's profile digest and deployment revision with
-the reviewed source. Check channel exception expiry before deployment or rollback.
+the reviewed source. Confirm the selected Ubuntu image includes the SSM
+snap and all pinned downloads remain available. A historical profile with
+expired channel approvals cannot be used for deployment or rollback.
 Profile changes do not authorize a local installer or automatic package removal.
 
 For SYS-001 replacements, also follow [Manage the rootless toolchain](manage-rootless-toolchain.md).

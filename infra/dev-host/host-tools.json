@@ -348,20 +348,13 @@
       "owner": "SYS-004",
       "adapter": "ssm",
       "identity": "root",
-      "source": "snap:amazon-ssm-agent/latest/stable",
+      "source": "ami:ubuntu-noble/amazon-ssm-agent",
       "package": null,
       "version": {
-        "policy": "channel",
+        "policy": "distribution",
         "value": null,
         "sha256": null,
-        "exception": {
-          "owner": "Daniel",
-          "scope": "ssm",
-          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
-          "approved_on": "2026-12-11",
-          "expires_on": "2026-12-18",
-          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
-        }
+        "exception": null
       },
       "verification": "ssm-version"
     },
@@ -371,20 +364,13 @@
       "owner": "SYS-004",
       "adapter": "aws-cli",
       "identity": "root",
-      "source": "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip",
+      "source": "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.37.11.zip",
       "package": null,
       "version": {
-        "policy": "channel",
-        "value": null,
-        "sha256": null,
-        "exception": {
-          "owner": "Daniel",
-          "scope": "aws-cli",
-          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
-          "approved_on": "2026-12-11",
-          "expires_on": "2026-12-18",
-          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
-        }
+        "policy": "exact",
+        "value": "2.37.11",
+        "sha256": "41e1cf5e301ed04ece2ca3c2d8bdf6c3584e8b67292269689cc3e80f97de71ea",
+        "exception": null
       },
       "verification": "aws-cli-version"
     },
@@ -394,20 +380,13 @@
       "owner": "SYS-004",
       "adapter": "tailscale",
       "identity": "root",
-      "source": "https://tailscale.com/install.sh",
+      "source": "https://pkgs.tailscale.com/stable/ubuntu/pool/tailscale_1.104.6_amd64.deb",
       "package": null,
       "version": {
-        "policy": "channel",
-        "value": null,
-        "sha256": null,
-        "exception": {
-          "owner": "Daniel",
-          "scope": "tailscale",
-          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
-          "approved_on": "2026-12-11",
-          "expires_on": "2026-12-18",
-          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
-        }
+        "policy": "exact",
+        "value": "1.104.6",
+        "sha256": "193acb9d298f2a00f157217cf574820a7ebea691d41afbb8ca40c1d54e888d3e",
+        "exception": null
       },
       "verification": "tailscale-version"
     },
@@ -417,20 +396,13 @@
       "owner": "SYS-004",
       "adapter": "cloudwatch",
       "identity": "root",
-      "source": "https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb",
+      "source": "https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/1.300073.2b1889/amazon-cloudwatch-agent.deb",
       "package": null,
       "version": {
-        "policy": "channel",
-        "value": null,
-        "sha256": null,
-        "exception": {
-          "owner": "Daniel",
-          "scope": "cloudwatch",
-          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
-          "approved_on": "2026-12-11",
-          "expires_on": "2026-12-18",
-          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
-        }
+        "policy": "exact",
+        "value": "1.300073.2b1889-1",
+        "sha256": "f25c81f42627ac481b51215e8e6f989208ab266f8b224ffd66a208061e790f1c",
+        "exception": null
       },
       "verification": "cloudwatch-version"
     },
@@ -440,20 +412,13 @@
       "owner": "SYS-004",
       "adapter": "codex",
       "identity": "forge",
-      "source": "https://chatgpt.com/codex/install.sh",
+      "source": "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-unknown-linux-musl.tar.gz",
       "package": null,
       "version": {
-        "policy": "channel",
-        "value": null,
-        "sha256": null,
-        "exception": {
-          "owner": "Daniel",
-          "scope": "codex",
-          "reason": "Keep the existing source during Android runner access recovery while versioned sources await review.",
-          "approved_on": "2026-12-11",
-          "expires_on": "2026-12-18",
-          "removal": "Replace through a reviewed versioned source and adapter, or allow validation to block at expiry."
-        }
+        "policy": "exact",
+        "value": "0.177.3",
+        "sha256": "385ad23ba6e5c83fecd3dba8e01f03b1aa3f86d183e0828a0e7af8699f0db850",
+        "exception": null
       },
       "verification": "codex-version"
     }
