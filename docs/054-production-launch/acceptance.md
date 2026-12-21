@@ -1,13 +1,12 @@
 # SPEC-054 verification and open trials
 
-**In review** · 2026-12-20 · [Draft PR 135](https://github.com/danielbardsley/gptclaw/pull/135) · [Tasks](tasks.md)
+**In review** · 2026-12-21 · [Original PR 135](https://github.com/danielbardsley/gptclaw/pull/135) · [Tasks](tasks.md)
 
 The project owner authorized implementation. The [initial policy implementation](https://github.com/danielbardsley/gptclaw/commit/a22dab118a33009694e2954b0f9685a092f40a59)
 and subsequent closed startup guard in this PR provide the [kit](../../templates/production/v1/README.md) and portable
-operator guidance. No management or product target was selected. No AWS
+operator guidance. At that revision no management or product target was selected. No AWS
 resources, real messages, public endpoints, HCP deployments or production
-data were used in this exercise. There are no live deployment run IDs,
-retained cloud fixtures or accepted service outcomes.
+data were used in that exercise. See the [subsequent live account runs](#initial-account-on-hcp-terraform-free).
 
 ## Verification performed
 
@@ -133,7 +132,8 @@ caller. The [owner workflow](../../.github/workflows/foundation-bootstrap.yml)
 connects that caller to the bootstrap root. The [runbook](../../templates/production/v1/bootstrap/administration.md)
 defines the required authorization and recovery steps. The Dev host role
 could identify itself but was denied a read of the HCP issuer. No role
-permissions were changed. The repository has no live administrative request.
+permissions were changed in that check. This scoped-team path remains separate
+from the initial Free setup below.
 
 Terraform 1.16.5 formatting, backend-free initialization with the pinned
 lockfile, validation and 39 mock plans passed. Separate fresh plans predicted
@@ -150,8 +150,8 @@ the presence of the workflow.
 
 ## Initial account on HCP Terraform Free
 
-[Initial setup](../../templates/production/v1/initial/README.md) has offline
-evidence only. The pinned Terraform CLI passed formatting, backend-free
+For [initial setup](../../templates/production/v1/initial/README.md), the
+pinned Terraform CLI passed formatting, backend-free
 initialization with read-only locks, validation and 22 mock plans across
 both new roots. These cover temporary IAM user and assumed-role sessions,
 the approved identity and issuer, permanent key rejection, expired or
@@ -162,12 +162,26 @@ main-only environment rules, expiry, empty state, locked runs, configuration
 binding, unexpected changes and a lost apply response. The 30 existing
 launch kit tests passed separately.
 
-T05f remains open. The temporary exception is owned by the project owner
-and limited to first account setup on Free. Its deadline must be recorded
-before activation. Record the real workspace settings, resource headroom,
-administrative session scope, GitHub and HCP run IDs, actual IAM grants and
-denials, observed budget, expiry and verified credential removal privately.
-No provider operation, application access or acceptance follows from mocks.
+On 21 December 2026 the [Free implementation](https://github.com/danielbardsley/gptclaw/pull/138)
+completed two live runs. GitHub reported HCP `applied` against the exact
+reviewed plan in each case. Both had zero changes, imports or destructions.
+
+| Revision | Plan and apply receipts | Scope |
+|---|---|---|
+| [0a1450c](https://github.com/danielbardsley/gptclaw/pull/140) | [Plan](https://github.com/danielbardsley/gptclaw/actions/runs/50915407489) · [Apply](https://github.com/danielbardsley/gptclaw/actions/runs/50916232939) | 14 additions for bounded IAM trust and the separate foundation workspace |
+| [54b9a30](https://github.com/danielbardsley/gptclaw/pull/141) | [Plan](https://github.com/danielbardsley/gptclaw/actions/runs/50918153898) · [Apply](https://github.com/danielbardsley/gptclaw/actions/runs/50918627350) | 2 additions for empty admission and the monthly account budget |
+
+The project owner checked the role subjects, boundary and attachments via
+read-only AWS inspection. The account plan checked its AWS role. The owner
+confirmed private state, the budget and recipient, removal of both temporary
+provider inputs, revocation of the temporary owners token, removal of the two
+GitHub secrets and deactivation of initial dispatch. That exception ended.
+Keep details and the dated access record private. Preserve both states.
+
+T05f remains open for effective denials, independent apply identity evidence,
+a repeat plan and observed budget alert delivery. Configuration alone cannot
+prove email delivery. [SPEC-055](../055-project-enrolment/spec.md) proposes
+the next checks. No product or public endpoint was deployed.
 
 ## Evidence still required
 
