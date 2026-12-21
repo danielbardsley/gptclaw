@@ -10,6 +10,7 @@ Terraform → protected GitHub Actions → HCP Terraform → the provider.
 
 | Owner | Adopt from the same reviewed kit revision |
 |---|---|
+| Independent administrator | [Bootstrap](bootstrap/README.md) plus the policy file from the same revision in the existing administrative Terraform pipeline |
 | Account operator | [Foundation](foundation/README.md), `launch.py`, `release.py` and [launch workflow](workflows/launch.yml) in one dedicated management repository |
 | Product operator | [Product](product/README.md), `launch.py`, `release.py`, `probe.py`, the launch workflow and one build profile per product repository |
 | Web or API owner | [Pilot](pilot/README.md) and [container build](workflows/build.yml). The pilot uses a controlled tester allowlist, PostgreSQL and optional outbound SES delivery. Review the [mail variants](mail/README.md) for receiving or replies. |

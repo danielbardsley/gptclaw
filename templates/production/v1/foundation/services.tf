@@ -14,6 +14,10 @@ locals {
     "elasticloadbalancing:DescribeTags", "logs:DescribeLogGroups", "cloudwatch:DescribeAlarms",
     "application-autoscaling:DescribeScalableTargets", "application-autoscaling:DescribeScalingPolicies"
   ]
+  alb = { for k, e in local.entries : k =>
+    "arn:aws:elasticloadbalancing:${local.region_account}:loadbalancer/app/${k}-${substr(sha256(var.registry.region), 0, 4)}/*"
+    if !e.static
+  }
   # Resources with deterministic names do not depend on mutable ownership tags.
   resources = { for k, e in local.entries : k => [
     "arn:aws:logs:${local.region_account}:log-group:/ecs/${k}*",
@@ -40,7 +44,7 @@ locals {
     "arn:aws:s3:::${k}-${substr(sha256(var.registry.region), 0, 4)}-${var.registry.account_id}-site/*"
   ] }
   read_named = [
-    "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:DescribeTaskDefinition", "ecs:ListTagsForResource",
+    "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:ListTagsForResource",
     "logs:ListTagsForResource", "cloudwatch:ListTagsForResource", "cloudwatch:DescribeAlarms", "rds:DescribeDB*", "rds:ListTagsForResource",
     "secretsmanager:DescribeSecret", "secretsmanager:ListSecretVersionIds",
     "ses:GetEmailIdentity", "ses:GetConfigurationSet*", "ses:ListTagsForResource",
@@ -64,7 +68,7 @@ locals {
     "sqs:CreateQueue", "sqs:SetQueueAttributes", "sqs:TagQueue",
     "scheduler:CreateSchedule*", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule*", "scheduler:TagResource",
     "wafv2:CreateWebACL", "wafv2:UpdateWebACL", "wafv2:CreateIPSet", "wafv2:UpdateIPSet", "wafv2:AssociateWebACL", "wafv2:TagResource",
-    "elasticloadbalancing:SetWebACL", "elasticloadbalancing:CreateListener", "elasticloadbalancing:CreateRule", "elasticloadbalancing:ModifyListener",
+    "elasticloadbalancing:CreateListener", "elasticloadbalancing:CreateRule", "elasticloadbalancing:ModifyListener",
     "elasticloadbalancing:ModifyRule", "elasticloadbalancing:DeleteRule", "elasticloadbalancing:AddTags",
     "elasticloadbalancing:ModifyLoadBalancerAttributes", "elasticloadbalancing:ModifyTargetGroupAttributes",
     "s3:CreateBucket", "s3:PutBucketVersioning", "s3:PutBucketPublicAccessBlock", "s3:PutBucketPolicy",
@@ -75,11 +79,17 @@ locals {
 resource "aws_iam_policy" "read" {
   for_each = local.entries
   name     = "inspect-${each.key}"
-  policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = local.metadata_reads, Resource = "*", Condition = { StringEquals = { "aws:RequestedRegion" = var.registry.region } } },
+  policy = jsonencode({ Version = "2012-10-17", Statement = concat([
+    # ECS does not support per-resource authorization of DescribeTaskDefinition.
+    { Effect    = "Allow", Resource = "*",
+      Action    = concat(local.metadata_reads, each.value.regional_task_metadata ? ["ecs:DescribeTaskDefinition"] : [])
+      Condition = { StringEquals = { "aws:RequestedRegion" = var.registry.region } }
+    },
     { Effect = "Allow", Action = local.read_named, Resource = local.resources[each.key] },
     { Effect = "Allow", Action = ["acm:DescribeCertificate", "acm:ListTagsForCertificate", "cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:ListTagsForResource", "cloudfront:GetVpcOrigin", "application-autoscaling:ListTagsForResource"], Resource = "*", Condition = { StringEquals = { "aws:ResourceTag/Workload" = each.key } } }
-  ] })
+    ], each.value.static ? [] : [
+    { Effect = "Allow", Action = "elasticloadbalancing:GetLoadBalancerWebACL", Resource = local.alb[each.key] }
+  ]) })
 }
 resource "aws_iam_role_policy_attachment" "read" {
   for_each   = local.phases
@@ -89,9 +99,11 @@ resource "aws_iam_role_policy_attachment" "read" {
 resource "aws_iam_policy" "publish" {
   for_each = local.entries
   name     = "publish-${each.key}"
-  policy = jsonencode({ Version = "2012-10-17", Statement = [
+  policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = local.write_named, Resource = local.resources[each.key] }
-  ] })
+    ], each.value.static ? [] : [
+    { Effect = "Allow", Action = "elasticloadbalancing:CreateWebACLAssociation", Resource = local.alb[each.key] }
+  ]) })
 }
 resource "aws_iam_role_policy_attachment" "publish" {
   for_each   = local.entries
@@ -104,16 +116,22 @@ resource "aws_iam_role_policy" "tagged" {
   for_each = local.entries
   name     = "tagged-assets"
   role     = aws_iam_role.phase["${each.key}-apply"].name
-  policy = jsonencode({ Version = "2012-10-17", Statement = [
+  policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = [
       "ec2:CreateVpc", "ec2:CreateSubnet", "ec2:CreateInternetGateway", "ec2:AllocateAddress", "ec2:CreateNatGateway",
       "ec2:CreateRouteTable", "ec2:CreateSecurityGroup", "elasticloadbalancing:CreateLoadBalancer",
       "elasticloadbalancing:CreateTargetGroup", "cloudfront:CreateDistribution",
       "cloudfront:CreateVpcOrigin", "application-autoscaling:RegisterScalableTarget"
     ], Resource = "*", Condition = { StringEquals = { "aws:RequestTag/Workload" = each.key, "aws:RequestedRegion" = [var.registry.region, "us-east-1"] } } },
-    { Effect = "Allow", Action = "acm:RequestCertificate", Resource = "arn:aws:acm:*:${var.registry.account_id}:certificate/*",
+    # ACM has no certificate ARN at request time. Require DNS validation
+    # of every requested name inside this environment's delegated zone.
+    { Effect = "Allow", Action = "acm:RequestCertificate", Resource = "*",
       Condition = {
-        StringEquals              = { "aws:RequestTag/Workload" = each.key, "aws:RequestedRegion" = [var.registry.region, "us-east-1"] }
+        StringEquals = {
+          "aws:RequestTag/Workload" = each.key
+          "aws:RequestedRegion"     = each.value.database_profile == "application" ? [var.registry.region] : distinct([var.registry.region, "us-east-1"])
+          "acm:ValidationMethod"    = "DNS"
+        }
         "ForAllValues:StringLike" = { "acm:DomainNames" = "*.${each.value.zone_name}" }
         Null                      = { "acm:DomainNames" = "false" }
     } },
@@ -130,5 +148,12 @@ resource "aws_iam_role_policy" "tagged" {
       "ec2:RevokeSecurityGroupEgress", "cloudfront:UpdateDistribution", "cloudfront:UpdateVpcOrigin",
       "application-autoscaling:PutScalingPolicy", "application-autoscaling:DeleteScalingPolicy", "application-autoscaling:DeregisterScalableTarget", "application-autoscaling:TagResource", "application-autoscaling:RegisterScalableTarget"
     ], Resource = "*", Condition = { StringEquals = { "aws:ResourceTag/Workload" = each.key, "aws:RequestedRegion" = [var.registry.region, "us-east-1"] } } }
-  ] })
+    ], each.value.static ? [] : [
+    # The API evaluates both the existing group (above) and the tagged
+    # rule being created. A new rule has request tags, not resource tags.
+    { Effect    = "Allow", Action = ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress"],
+      Resource  = "arn:aws:ec2:${local.region_account}:security-group-rule/*"
+      Condition = { StringEquals = { "aws:RequestTag/Workload" = each.key, "aws:RequestedRegion" = var.registry.region } }
+    }
+  ]) })
 }

@@ -1,0 +1,13 @@
+{
+  "account_id": "111122223333",
+  "region": "us-east-1",
+  "organization": "example",
+  "github_owner": "example",
+  "repository": "aws-foundation",
+  "repository_id": 12345,
+  "reviewers": [1337, 1338],
+  "hcp_issuer_arn": "arn:aws:iam::111122223333:oidc-provider/app.terraform.io",
+  "boundary_arn": "arn:aws:iam::111122223333:policy/approved/boundary",
+  "plan_policy_arn": "arn:aws:iam::111122223333:policy/approved/foundation-plan",
+  "apply_policy_arn": "arn:aws:iam::111122223333:policy/approved/foundation-apply"
+}

@@ -18,12 +18,13 @@ variable "registry" {
       repository = string
       reviewers  = set(number)
       environments = map(object({
-        domain            = string
-        static            = optional(bool, false)
-        secret_generation = optional(number, 0)
-        database_profile  = optional(string, "pilot")
-        cidr              = string
-        budget_usd        = number
+        domain                 = string
+        static                 = optional(bool, false)
+        secret_generation      = optional(number, 0)
+        database_profile       = optional(string, "pilot")
+        regional_task_metadata = optional(bool, false)
+        cidr                   = string
+        budget_usd             = number
         # Include blue/green overlap and failover capacity.
         peak = map(number)
       }))
@@ -56,7 +57,7 @@ variable "registry" {
           try(cidrsubnet(v.cidr, 0, 0) == v.cidr && can(regex("^10[.][0-9]+[.]0[.]0/16$", v.cidr)), false) &&
           v.budget_usd > 0 &&
           (v.database_profile == "pilot" || (v.database_profile == "application" && v.secret_generation > 0)) &&
-          v.secret_generation >= 0 && v.secret_generation == floor(v.secret_generation) && (!v.static || v.secret_generation == 0) &&
+          v.secret_generation >= 0 && v.secret_generation == floor(v.secret_generation) && (!v.static || (v.secret_generation == 0 && !v.regional_task_metadata)) &&
           alltrue([for n in values(v.peak) : n >= 0 && n == floor(n)]) &&
           toset(keys(v.peak)) == toset(keys(var.registry.capacity))
         ])

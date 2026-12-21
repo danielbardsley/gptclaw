@@ -7,6 +7,7 @@ product targets. Existing products keep their own state and release schedules.
 
 ## Prerequisites
 
+Use the [administrative bootstrap](../bootstrap/README.md) to prepare the workspace and gates.
 Require an existing authorized management path with evidence of Terraform
 creation from GitHub Actions. Verify the account, parent hosted zone, HCP
 organization, protected repository and GitHub owner. Confirm the trust
@@ -83,6 +84,38 @@ inside HCP. The apply team needs no workspace administration for that download.
    DNS, active digests, health or data markers. Obtain a repeat no-change
    plan. Release only the new target's entry from `registrations` to that
    product and verify its protected `REGISTRATION_SHA`.
+
+## Review product permissions before enrollment
+
+The account operator reviews [deployment roles](identity.tf), [service
+policies](services.tf) and their [mock plans](tests/permissions.tftest.hcl).
+A successful mock plan cannot prove IAM decisions in the target account.
+
+- **Regional visibility.** Container projects need the [provider task
+  lookup](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/internal/service/ecs/task_definition.go#L747).
+  [ECS DescribeTaskDefinition](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ecs.html)
+  has no resource-level permission. Both project phases can see task
+  definitions throughout the account in the enrolled region, including
+  other projects' plaintext task settings. Use secret references throughout
+  the region. Approval is per environment. After independent review,
+  explicitly set `regional_task_metadata = true` for each ECS environment.
+  The default is false and static environments cannot enable it. If the
+  visibility is unacceptable, stop ECS enrollment. This permission
+  grants no secret value, task execution or cross-project mutation.
+- **Certificates.** [ACM RequestCertificate](https://docs.aws.amazon.com/service-authorization/latest/reference/list_acm.html)
+  has no resource ARN at request time. Require the workload tag, DNS
+  validation and a nonempty list of names all under the delegated zone.
+  The application database profile requests regional certificates only.
+  The original edge-capable profiles also support the viewer region.
+- **Networking.** For [tagged security group rules](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ec2.html)
+  check the existing group's workload tag separately from the new rule's
+  request tag. Verify [WAF association permissions](https://docs.aws.amazon.com/waf/latest/developerguide/security_iam_service-with-iam.html)
+  on the exact regional ALB name. Both phases may inspect that association.
+  Only apply can create it. Require separate retirement review for removal.
+- **Role cleanup.** During [role deletion](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/internal/service/iam/role.go#L483)
+  the provider [lists instance profiles](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsidentityandaccessmanagementiam.html).
+  Apply can check only its environment's workload roles. An unexpected
+  attachment blocks cleanup. No permission to detach a profile is supplied.
 
 ## Bind database credentials for an application
 

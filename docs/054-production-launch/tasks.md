@@ -96,6 +96,14 @@ platform improvements out of this sequence.
   Live enrollment and credential access tests remain open under T05.
   **PL-AC02, PL-AC03, PL-AC09**
 
+- [x] **T05b** Supply the independent [management bootstrap](../../templates/production/v1/bootstrap/README.md)
+  and exercise a temporary API rehearsal with a separate production
+  allocation and a neighboring project. Check the protected phases,
+  mandatory policy and opt-in regional task definition visibility in
+  [offline plans](acceptance.md#management-and-api-enrollment).
+  Issuer authorization, effective IAM access, live isolation and
+  enrollment remain open under T05. **PL-AC02, PL-AC03, PL-AC09**
+
 ## Handover
 
 The [v1 source](../../templates/production/v1/README.md) covers the offline
