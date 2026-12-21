@@ -125,6 +125,29 @@ target fingerprint and public product dispatch. The 30 workflow and project
 skill checks passed separately. No provider writes or live secret bindings
 were exercised.
 
+## Administrative workflow
+
+On 21 December 2026 the [management bootstrap](https://github.com/danielbardsley/gptclaw/pull/137)
+merged. Its Terraform declarations need an independent administrative
+caller. The [owner workflow](../../.github/workflows/foundation-bootstrap.yml)
+connects that caller to the bootstrap root. The [runbook](../../templates/production/v1/bootstrap/administration.md)
+defines the required authorization and recovery steps. The Dev host role
+could identify itself but was denied a read of the HCP issuer. No role
+permissions were changed. The repository has no live administrative request.
+
+Terraform 1.16.5 formatting, backend-free initialization with the pinned
+lockfile, validation and 39 mock plans passed. Separate fresh plans predicted
+22, 24 and 25 managed resources for the three private input sets. These are
+independent plans. Live incremental changes and the repeat plan remain
+unverified. Five administrative adapter tests and 30 launch kit tests
+passed offline. The workflow checks cover changed targets, mismatched
+run IDs, forbidden plan actions and lost receipts.
+
+Live T05e remains open. Verify the target and administrative authority,
+inspect the actual issuer and effective grants, then measure plan and apply
+results privately. Do not use host credentials or infer authority from
+the presence of the workflow.
+
 ## Evidence still required
 
 Every criterion remains open for the indicated trial or owner review.

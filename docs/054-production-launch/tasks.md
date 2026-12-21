@@ -126,6 +126,13 @@ platform improvements out of this sequence.
   dispatch from public GptClaw. Record [live evidence](acceptance.md#public-gptclaw-foundation)
   only during authorized verification. **PL-AC02, PL-AC03, PL-AC09**
 
+- [ ] **T05e** Establish the administrative path for the first account.
+  Verify the operator, administrative workspace, credential issuer and
+  approved AWS grants. Exercise [the bootstrap workflow](../../.github/workflows/foundation-bootstrap.yml)
+  from GitHub Actions using the same Terraform configuration on plan and
+  apply. Prove the AWS identity, HCP policy and sealed bindings. Reconcile
+  live inventory and a repeat plan before enrollment. **PL-AC02, PL-AC03, PL-AC09**
+
 ## Handover
 
 The [v1 source](../../templates/production/v1/README.md) covers the offline

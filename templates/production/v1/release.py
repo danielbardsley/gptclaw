@@ -142,8 +142,9 @@ def archive(root, config):
                 "imperative provisioning is forbidden",
             )
         files[p.as_posix()] = data
-    if root == "foundation":
-        policy = path / "launch.rego"
+    if root in {"bootstrap", "foundation"}:
+        policy = Path("foundation/launch.rego")
+        require(not policy.parent.is_symlink(), "symlinked policy directory")
         require(policy.is_file() and not policy.is_symlink(), "missing enrollment policy")
         files[policy.as_posix()] = policy.read_bytes()
     if root == "product":

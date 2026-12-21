@@ -6,6 +6,14 @@ and GitHub bindings for the [account foundation](../foundation/README.md).
 One foundation can enroll many separate product workspaces. The project
 owner may operate both paths using separate identities and state.
 
+For public GptClaw, the [optional bootstrap workflow](administration.md)
+uses a separately authorized administrative HCP workspace. It starts
+disabled. Use it to establish foundation trust, bind the two phase tokens
+and attach the private record for each foundation request. Use
+[`foundation.yml`](../../../../.github/workflows/foundation.yml) for the
+subsequent account changes. Both workflows require committed Terraform
+and remote HCP execution initiated by GitHub Actions.
+
 ## Before the first plan
 
 - Verify the creation records for the administrative GitHub Actions
@@ -18,9 +26,9 @@ owner may operate both paths using separate identities and state.
 - For [public GptClaw](../sole-operator.md#manage-the-foundation-from-public-gptclaw),
   set `management.public_foundation = true` only for `gptclaw` repository
   ID `1358399482` with both `operator_id` and `github_owner_id` set to
-  `8332832`. Omit `reviewers`. Inspect the dedicated
-  [foundation workflow](../../../../.github/workflows/foundation.yml) on
-  `main`, all writers and installed apps. No new repository is needed.
+  `8332832`. Use an empty `reviewers` array in the bootstrap target.
+  Inspect the [foundation workflow](../../../../.github/workflows/foundation.yml)
+  on `main`, all writers and installed apps. No new repository is needed.
   Keep development and product credentials separate from the foundation.
 - For an existing private management repository with a sole operator, leave
   `public_foundation` off, set `management.operator_id` equal to
@@ -53,7 +61,7 @@ owner may operate both paths using separate identities and state.
   protected issuer. Restrict its access to enrolled products. Keep
   administrative grants, credentials and state out of the new workspace.
 
-## Two reviewed administrative runs
+## Establish trust and bind credentials
 
 1. Pin this [Terraform root](versions.tf), its lockfile and the sibling
    [policy source](../foundation/launch.rego) at the same reviewed revision.
@@ -63,9 +71,8 @@ owner may operate both paths using separate identities and state.
    Pass the selected [management inputs](management.tf) using the shape
    of the [synthetic test fixture](tests/management.json). Omit
    `sealed_phase_tokens` and `sealed_foundation_records`. Review the
-   GitHub-initiated HCP plan, confirm
-   its exact ID through the protected administrative workflow and observe
-   the resulting inventory.
+   GitHub-initiated HCP plan, confirm its exact ID through the
+   administrative workflow and observe the resulting inventory.
 2. Confirm the [workspace and mandatory policy](workspace.tf), selected
    [GitHub bindings](gates.tf), distinct AWS role subjects and
    HCP team access. Confirm no state sharing, policy override, direct
@@ -101,8 +108,12 @@ denials and recovery owner. Mock plans leave these live checks open.
 
 ## Rotation and recovery
 
-Preserve both bindings in subsequent administrative runs. Reissue and
-reseal credentials through the same issuer and reviewed workflow.
+The optional bootstrap workflow handles initial trust, initial token
+binding and record changes only. Use the existing separately authorized
+administrative Terraform pipeline for revocation, token rotation, corrective
+changes and retirement. Preserve both bindings in subsequent runs unless
+their removal is authorized. Reissue and reseal credentials through the
+same issuer and reviewed workflow.
 Verify replacements before revoking old grants. If access is suspect,
 suspend dispatch, revoke affected credentials through the authorized path
 and review an explicit empty binding map to remove the GitHub secrets.

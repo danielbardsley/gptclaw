@@ -18,11 +18,14 @@ def github_json(repo, path):
     return json.loads(result.stdout)
 
 
-def verify_dispatch(repo, *, public_foundation=False):
+def verify_dispatch(repo, *, public_foundation=False, bootstrap=False):
     """Check the enrolled repository and operator before any HCP request."""
     env = os.environ
     owner, repo_id = env["PROJECT_OWNER_ID"], env["RELEASE_REPOSITORY_ID"]
     workflow = "foundation" if public_foundation else "launch"
+    if bootstrap:
+        require(public_foundation, "bootstrap is limited to GptClaw")
+        workflow = "foundation-bootstrap"
     if public_foundation:
         require(
             repo_id == "1358399482" and owner == "8332832" and repo.endswith("/gptclaw"),

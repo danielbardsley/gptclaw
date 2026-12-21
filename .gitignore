@@ -55,3 +55,6 @@ __pycache__/
 # Only the opaque foundation request belongs in this public repository.
 /templates/production/v1/environments/foundation/*
 !/templates/production/v1/environments/foundation/request.json
+
+/templates/production/v1/environments/bootstrap/*
+!/templates/production/v1/environments/bootstrap/request.json

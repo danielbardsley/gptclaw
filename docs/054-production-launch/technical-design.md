@@ -101,6 +101,20 @@ or automatic applies. Use a dedicated foundation root for new workspaces,
 GitHub bindings and identity trust. It needs an existing administrative
 workflow and HCP trust anchor. If absent, record the bootstrap gap and
 design that path first.
+
+The [administrative workflow](../../.github/workflows/foundation-bootstrap.yml)
+can connect the existing GptClaw repository to an independently authorized,
+remote HCP workspace with working directory `bootstrap`. This workflow
+cannot grant itself authority. The operator verifies the starting identity,
+policy grants, issuer and private inputs before using it. No development or
+foundation identity may administer these roles. Each request binds the target
+fingerprint, phase and Git revision to one HCP run. Establish the workspace and
+roles before binding credentials, then bind one private foundation request.
+Check the exact inventory inside HCP before confirmation. The adapter rejects
+unexpected change counts, imports and deletions. Use [the administrative
+procedure](../../templates/production/v1/bootstrap/administration.md) to
+reconcile an interrupted operation before another request.
+
 No hand-created first production resource or inherited host bootstrap access.
 
 | Terraform scope | Assets covered |
