@@ -134,11 +134,14 @@ platform improvements out of this sequence.
   live inventory and a repeat plan before enrollment. **PL-AC02, PL-AC03, PL-AC09**
 
 - [ ] **T05f** Exercise the [Free initial setup](../../templates/production/v1/initial/README.md).
+  Both account runs applied on 21 December and the project owner confirmed
+  temporary access removal. See [live results and remaining verification](acceptance.md#initial-account-on-hcp-terraform-free).
   Confirm the temporary exception, main-only environment, owner access
   inventory, existing issuer and an empty administrative workspace.
   Prove exact trust and account runs, AWS role restrictions, separate
-  state, budget delivery and credential removal. Record [evidence](acceptance.md#initial-account-on-hcp-terraform-free)
-  before extending the account to a project. T05e remains the independent
+  state, budget delivery and credential removal. Carry the outstanding
+  evidence into [SPEC-055](../055-project-enrolment/tasks.md) and keep this
+  task open until verified. T05e remains the independent
   scoped-team path. **PL-AC02, PL-AC03, PL-AC09**
 
 ## Handover

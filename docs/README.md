@@ -369,6 +369,11 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
   [Launch kit](../templates/production/v1/README.md) ·
   [Verification and open trials](054-production-launch/acceptance.md)
 
+- **055 — Ongoing deployment access and first production project (Draft):**
+  [Specification](055-project-enrolment/spec.md) ·
+  [Technical design](055-project-enrolment/technical-design.md) ·
+  [Tasks](055-project-enrolment/tasks.md)
+
 ## Android application evidence
 
 [Fieldnotes build and preview evidence](049-android-installable-builds/acceptance.md) covers the October pilot. Its [build plan](049-android-installable-builds/spec.md)
