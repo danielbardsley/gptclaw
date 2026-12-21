@@ -1,5 +1,9 @@
 # Production launch kit v1
 
+For an empty account foundation on HCP Terraform Free, start with
+[initial setup](initial/README.md). It establishes trust and an account
+budget only. Product enrollment requires further authorization.
+
 Use this pattern to build a new public deployment from reviewed application
 source. The EC2 development instance, preview address, volumes, credentials and
 captured messages stay private. Every production asset, including DNS, service

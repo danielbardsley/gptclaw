@@ -32,6 +32,12 @@ variables {
     reviewers         = []
     public_foundation = true
   })
+  # SHA-256 of the complete public management fixture in compact sorted JSON.
+  public_sha = "19aaf34af33da7468244fbfe3b328c32c9b7fdea6f6b70f0a9ab0564680d6100"
+  repo_tokens = { for phase in ["plan", "apply"] :
+    phase => { key_id = "repo-key", ciphertext = base64encode(sha256(phase)) }
+  }
+  repo_records = { key_id = "repo-key", ciphertext = base64encode(sha256("records")) }
 }
 
 run "protect_foundation_before_creating_credentials" {
@@ -313,7 +319,8 @@ run "reject_stale_repository_key" {
 run "public_gptclaw_bootstrap_without_credentials" {
   command = plan
   variables {
-    management = var.public_management
+    management        = var.public_management
+    bootstrap_request = { phase = "trust", management_sha256 = var.public_sha }
   }
   override_data {
     target = data.github_repository.management
@@ -339,6 +346,18 @@ run "public_gptclaw_bootstrap_without_credentials" {
       }
     )
     error_message = "Publish only the GptClaw operator IDs, opt-in and target hash, leaving records and credentials unbound."
+  }
+  assert {
+    condition = (
+      length([
+        terraform_data.admission, tfe_project.foundation, tfe_workspace.foundation,
+        tfe_workspace_settings.foundation, tfe_policy.foundation, tfe_policy_set.foundation
+      ]) +
+      length(aws_iam_role.phase) + length(aws_iam_role_policy_attachment.phase) +
+      length(tfe_team.phase) + length(tfe_team_access.phase) + length(tfe_variable.dynamic) +
+      length(github_actions_variable.operator) == 22
+    )
+    error_message = "The initial public trust plan must match the administrative workflow's 22 managed resources."
   }
 }
 
@@ -454,4 +473,201 @@ run "reject_public_reviewed_mode" {
     management = merge(var.public_management, { operator_id = null, reviewers = [112233] })
   }
   expect_failures = [var.management]
+}
+
+run "bootstrap_tokens" {
+  command = plan
+  variables {
+    management          = var.public_management
+    bootstrap_request   = { phase = "tokens", management_sha256 = var.public_sha }
+    sealed_phase_tokens = var.repo_tokens
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  assert {
+    condition     = length(github_actions_secret.operator) == 2 && length(github_actions_secret.foundation_records) == 0
+    error_message = "The tokens phase binds both foundation credentials without request records."
+  }
+}
+
+run "bootstrap_records" {
+  command = plan
+  variables {
+    management                = var.public_management
+    bootstrap_request         = { phase = "records", management_sha256 = var.public_sha }
+    sealed_phase_tokens       = var.repo_tokens
+    sealed_foundation_records = var.repo_records
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  assert {
+    condition     = length(github_actions_secret.operator) == 2 && length(github_actions_secret.foundation_records) == 1
+    error_message = "The records phase keeps both credential bindings."
+  }
+}
+
+run "reject_changed_bootstrap_target" {
+  command = plan
+  variables {
+    management        = merge(var.public_management, { region = "us-west-2" })
+    bootstrap_request = { phase = "trust", management_sha256 = var.public_sha }
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_bootstrap_outside_public_foundation" {
+  command = plan
+  variables {
+    management = merge(var.public_management, { public_foundation = false })
+    bootstrap_request = {
+      phase             = "trust"
+      management_sha256 = sha256(jsonencode(merge(var.public_management, { public_foundation = false })))
+    }
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "private", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_unknown_phase" {
+  command = plan
+  variables {
+    management        = var.public_management
+    bootstrap_request = { phase = "other", management_sha256 = var.public_sha }
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_tokens_during_trust" {
+  command = plan
+  variables {
+    management          = var.public_management
+    bootstrap_request   = { phase = "trust", management_sha256 = var.public_sha }
+    sealed_phase_tokens = var.repo_tokens
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_records_during_trust" {
+  command = plan
+  variables {
+    management                = var.public_management
+    bootstrap_request         = { phase = "trust", management_sha256 = var.public_sha }
+    sealed_foundation_records = var.repo_records
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_missing_tokens" {
+  command = plan
+  variables {
+    management        = var.public_management
+    bootstrap_request = { phase = "tokens", management_sha256 = var.public_sha }
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_premature_records" {
+  command = plan
+  variables {
+    management                = var.public_management
+    bootstrap_request         = { phase = "tokens", management_sha256 = var.public_sha }
+    sealed_phase_tokens       = var.repo_tokens
+    sealed_foundation_records = var.repo_records
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_records_without_tokens" {
+  command = plan
+  variables {
+    management                = var.public_management
+    bootstrap_request         = { phase = "records", management_sha256 = var.public_sha }
+    sealed_foundation_records = var.repo_records
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_missing_records" {
+  command = plan
+  variables {
+    management          = var.public_management
+    bootstrap_request   = { phase = "records", management_sha256 = var.public_sha }
+    sealed_phase_tokens = var.repo_tokens
+  }
+  override_data {
+    target = data.github_repository.management
+    values = { repo_id = 1358399482, visibility = "public", default_branch = "main", archived = false, fork = false }
+  }
+  expect_failures = [var.bootstrap_request]
+}
+
+run "reject_dev_host_caller" {
+  command = plan
+  override_data {
+    target = data.aws_caller_identity.operator
+    values = {
+      account_id = "111122223333"
+      arn        = "arn:aws:sts::111122223333:assumed-role/gptclaw-dev-host/test"
+    }
+  }
+  expect_failures = [terraform_data.admission]
+}
+
+run "reject_dev_hcp_plan_caller" {
+  command = plan
+  override_data {
+    target = data.aws_caller_identity.operator
+    values = {
+      account_id = "111122223333"
+      arn        = "arn:aws:sts::111122223333:assumed-role/gptclaw-dev-hcp-plan/test"
+    }
+  }
+  expect_failures = [terraform_data.admission]
+}
+
+run "reject_dev_hcp_apply_caller" {
+  command = plan
+  override_data {
+    target = data.aws_caller_identity.operator
+    values = {
+      account_id = "111122223333"
+      arn        = "arn:aws:sts::111122223333:assumed-role/gptclaw-dev-hcp-apply/test"
+    }
+  }
+  expect_failures = [terraform_data.admission]
 }

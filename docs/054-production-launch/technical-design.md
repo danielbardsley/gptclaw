@@ -101,6 +101,54 @@ or automatic applies. Use a dedicated foundation root for new workspaces,
 GitHub bindings and identity trust. It needs an existing administrative
 workflow and HCP trust anchor. If absent, record the bootstrap gap and
 design that path first.
+
+The [administrative workflow](../../.github/workflows/foundation-bootstrap.yml)
+can connect the existing GptClaw repository to an independently authorized,
+remote HCP workspace with working directory `bootstrap`. This workflow
+cannot grant itself authority. The operator verifies the starting identity,
+policy grants, issuer and private inputs before using it. No development or
+foundation identity may administer these roles. Each request binds the target
+fingerprint, phase and Git revision to one HCP run. Establish the workspace and
+roles before binding credentials, then bind one private foundation request.
+Check the exact inventory inside HCP before confirmation. The adapter rejects
+unexpected change counts, imports and deletions. Use [the administrative
+procedure](../../templates/production/v1/bootstrap/administration.md) to
+reconcile an interrupted operation before another request.
+
+### First account on HCP Terraform Free
+
+The [Free procedure](../../templates/production/v1/initial/README.md) uses
+the same workflow and committed request format with an exclusive
+`INITIAL_FOUNDATION` flag. No failure in another profile selects this one.
+The project owner supplies an empty administrative workspace, a temporary
+access window and a GitHub environment with a main-only branch rule.
+Verify that rule, the owner and repository IDs, the current revision,
+private input fingerprint and a maximum two-hour dispatch window before
+using the approved target. Review other owner tokens, especially Dev
+automation. Free grants owner access across the organization.
+
+Use two minimal configurations instead of relying on delegated HCP teams
+and mandatory policy sets for initial creation. In both cases require
+private empty state, an exact archive and an additions-only plan. Compare
+effective Terraform inputs with the uploaded file. The owner inspects
+all planned resources in HCP. Aggregate counts alone cannot prove scope.
+
+1. [Trust](../../templates/production/v1/initial/trust.tf) verifies the
+   independent temporary AWS session and existing HCP issuer. It creates a foundation
+   workspace and exact phase roles with a permissions boundary. Only the
+   account budget is in scope. Remove temporary HCP provider and AWS
+   access immediately after provisioning trust.
+2. [Account](../../templates/production/v1/initial/foundation/account.tf)
+   checks the dynamic plan role and creates the empty admission record
+   and budget at the existing registry addresses. The apply role has no
+   IAM authority. Revoke the temporary HCP owner token, remove the
+   environment secrets and disable dispatch. Keep an independent record
+   of inventory, effective permissions, cleanup and outstanding checks.
+
+Future enrollment needs a separate change for durable delegation and plan
+verification. Preserve the independent AWS identities, protected state
+and existing registry addresses. No product may receive owner access.
+
 No hand-created first production resource or inherited host bootstrap access.
 
 | Terraform scope | Assets covered |

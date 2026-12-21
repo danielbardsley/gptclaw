@@ -62,6 +62,29 @@ variable "management" {
   }
 }
 
+# The dedicated GptClaw workflow supplies this request in its configuration
+# archive. Existing independent administrative pipelines can omit it.
+variable "bootstrap_request" {
+  type    = object({ phase = string, management_sha256 = string })
+  default = null
+
+  validation {
+    condition = var.bootstrap_request == null ? true : (
+      var.management.public_foundation &&
+      var.bootstrap_request.management_sha256 == sha256(jsonencode(var.management))
+    )
+    error_message = "A bootstrap request must match the approved public GptClaw management configuration."
+  }
+  validation {
+    condition = var.bootstrap_request == null ? true : (
+      (var.bootstrap_request.phase == "trust" && length(var.sealed_phase_tokens) == 0 && var.sealed_foundation_records == null) ||
+      (var.bootstrap_request.phase == "tokens" && length(var.sealed_phase_tokens) == 2 && var.sealed_foundation_records == null) ||
+      (var.bootstrap_request.phase == "records" && length(var.sealed_phase_tokens) == 2 && var.sealed_foundation_records != null)
+    )
+    error_message = "Use trust without bindings, tokens with both phase credentials only, or records with both credentials and the sealed foundation records."
+  }
+}
+
 locals {
   target    = var.management
   sole      = local.target.operator_id != null
@@ -86,7 +109,10 @@ resource "terraform_data" "admission" {
     precondition {
       condition = (
         data.aws_caller_identity.operator.account_id == local.target.account_id &&
-        !can(regex(":assumed-role/gptclaw-foundation-(plan|apply)/", data.aws_caller_identity.operator.arn)) &&
+        !can(regex(
+          ":assumed-role/gptclaw-(foundation-(plan|apply)|dev-host|dev-hcp-(plan|apply))/",
+          data.aws_caller_identity.operator.arn
+        )) &&
         contains(data.aws_iam_openid_connect_provider.hcp.client_id_list, "aws.workload.identity")
       )
       error_message = "Use the independent administrative path for the selected account with the approved HCP workload audience."

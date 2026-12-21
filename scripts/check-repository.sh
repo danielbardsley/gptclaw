@@ -308,6 +308,10 @@ if ! python3 -B -m unittest discover -s scripts/tests -p 'test_production_*.py';
   status=1
 fi
 
+if ! python3 -B -m unittest discover -s templates/production/v1/bootstrap/tests; then
+  status=1
+fi
+
 if ! python3 -B -m unittest discover -s templates/production/v1/mail; then
   status=1
 fi

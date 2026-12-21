@@ -125,6 +125,50 @@ target fingerprint and public product dispatch. The 30 workflow and project
 skill checks passed separately. No provider writes or live secret bindings
 were exercised.
 
+## Administrative workflow
+
+On 21 December 2026 the [management bootstrap](https://github.com/danielbardsley/gptclaw/pull/137)
+merged. Its Terraform declarations need an independent administrative
+caller. The [owner workflow](../../.github/workflows/foundation-bootstrap.yml)
+connects that caller to the bootstrap root. The [runbook](../../templates/production/v1/bootstrap/administration.md)
+defines the required authorization and recovery steps. The Dev host role
+could identify itself but was denied a read of the HCP issuer. No role
+permissions were changed. The repository has no live administrative request.
+
+Terraform 1.16.5 formatting, backend-free initialization with the pinned
+lockfile, validation and 39 mock plans passed. Separate fresh plans predicted
+22, 24 and 25 managed resources for the three private input sets. These are
+independent plans. Live incremental changes and the repeat plan remain
+unverified. Five administrative adapter tests and 30 launch kit tests
+passed offline. The workflow checks cover changed targets, mismatched
+run IDs, forbidden plan actions and lost receipts.
+
+Live T05e remains open. Verify the target and administrative authority,
+inspect the actual issuer and effective grants, then measure plan and apply
+results privately. Do not use host credentials or infer authority from
+the presence of the workflow.
+
+## Initial account on HCP Terraform Free
+
+[Initial setup](../../templates/production/v1/initial/README.md) has offline
+evidence only. The pinned Terraform CLI passed formatting, backend-free
+initialization with read-only locks, validation and 22 mock plans across
+both new roots. These cover temporary IAM user and assumed-role sessions,
+the approved identity and issuer, permanent key rejection, expired or
+incomplete sessions, phase grants and the account budget. Four additional synthetic checks on the packaged roots
+accepted matching inputs and rejected an overridden region for each.
+Ten administrative tests passed, including session policy scope, owner dispatch,
+main-only environment rules, expiry, empty state, locked runs, configuration
+binding, unexpected changes and a lost apply response. The 30 existing
+launch kit tests passed separately.
+
+T05f remains open. The temporary exception is owned by the project owner
+and limited to first account setup on Free. Its deadline must be recorded
+before activation. Record the real workspace settings, resource headroom,
+administrative session scope, GitHub and HCP run IDs, actual IAM grants and
+denials, observed budget, expiry and verified credential removal privately.
+No provider operation, application access or acceptance follows from mocks.
+
 ## Evidence still required
 
 Every criterion remains open for the indicated trial or owner review.
