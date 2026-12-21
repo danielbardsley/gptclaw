@@ -87,6 +87,15 @@ platform improvements out of this sequence.
   rehearsal assets via the same pipeline. Record implementation review and
   merge, then update the catalogue against actual acceptance. **PL-AC01–09**
 
+## Foundation follow-up · 21 December 2026
+
+- [x] **T05a** Support APIs with their own account store using the
+  [application database profile](../../templates/production/v1/foundation/README.md#bind-database-credentials-for-an-application).
+  Verify a production-only API and a neighboring pilot with distinct
+  credential shapes in [mock plans](acceptance.md#application-database-profile).
+  Live enrollment and credential access tests remain open under T05.
+  **PL-AC02, PL-AC03, PL-AC09**
+
 ## Handover
 
 The [v1 source](../../templates/production/v1/README.md) covers the offline

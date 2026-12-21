@@ -54,6 +54,20 @@ retained cloud fixtures or accepted service outcomes.
   [starter dependency repair](../051-template-ci-security-repair/acceptance.md)
   adds immutable 1.2.1 successors. Check the latest PR results before merge.
 
+## Application database profile
+
+On 21 December 2026 the foundation follow-up to
+[PR 135](https://github.com/danielbardsley/gptclaw/pull/135) passed
+Terraform 1.16.5 backend-free initialization with the existing read-only
+lock file, recursive formatting, validation and 17 mocked plans.
+The [five new cases](../../templates/production/v1/foundation/tests/database.tftest.hcl)
+cover an application with only production enrolled alongside a separate
+pilot, rejecting pilot users on the application, missing pilot users,
+reused credentials and an application profile without a database.
+These checks exercise the field selection, target workspace and generation.
+Provider-side delivery of protected values and live isolation still need
+verification during authorized enrollment.
+
 ## Evidence still required
 
 Every criterion remains open for the indicated trial or owner review.

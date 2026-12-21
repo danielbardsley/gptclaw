@@ -1,20 +1,46 @@
 # Values are supplied by the protected foundation's existing secret source.
 # Only generation counters and workspace names are part of the registration.
 variable "database_inputs" {
-  type      = map(object({ runtime = string, migrator = string, users = string }))
+  type      = map(object({ runtime = string, migrator = string, users = optional(string) }))
   ephemeral = true
   sensitive = true
   default   = {}
 }
 
+# The field names are public. Their values stay ephemeral.
+locals {
+  database_fields = { for k, e in local.entries :
+    k => e.database_profile == "application" ? ["runtime", "migrator"] : ["runtime", "migrator", "users"]
+    if e.secret_generation > 0
+  }
+}
+
 resource "tfe_variable" "database" {
-  for_each         = { for k, e in local.entries : k => e if e.secret_generation > 0 }
-  workspace_id     = tfe_workspace.app[each.key].id
-  key              = "TF_VAR_secrets"
-  category         = "env"
-  sensitive        = true
-  value_wo         = jsonencode(var.database_inputs[each.key])
+  for_each     = { for k, e in local.entries : k => e if e.secret_generation > 0 }
+  workspace_id = tfe_workspace.app[each.key].id
+  key          = "TF_VAR_secrets"
+  category     = "env"
+  sensitive    = true
+  # Keep the pilot contract stable. Application-owned accounts never need
+  # an example directory or a placeholder value in the product workspace.
+  value_wo = jsonencode({
+    for field in local.database_fields[each.key] : field => var.database_inputs[each.key][field]
+  })
   value_wo_version = each.value.secret_generation
+  lifecycle {
+    precondition {
+      condition = try(
+        each.value.database_profile == "application" ? (
+          var.database_inputs[each.key].users == null &&
+          length(var.database_inputs[each.key].runtime) >= 32 &&
+          length(var.database_inputs[each.key].migrator) >= 32 &&
+          var.database_inputs[each.key].runtime != var.database_inputs[each.key].migrator
+        ) : length(trimspace(var.database_inputs[each.key].users)) > 0,
+        false
+      )
+      error_message = "Provide database inputs for this environment. Application profiles require two distinct credentials of at least 32 characters and no users. Pilots require a user directory."
+    }
+  }
 }
 
 # Creating an origin access control is account-wide. Product state gets only its own ID.

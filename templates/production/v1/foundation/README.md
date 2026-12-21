@@ -84,6 +84,29 @@ inside HCP. The apply team needs no workspace administration for that download.
    plan. Release only the new target's entry from `registrations` to that
    product and verify its protected `REGISTRATION_SHA`.
 
+## Bind database credentials for an application
+
+Choose the profile per environment in `registry.projects`. The existing
+receipt pilot defaults to `database_profile = "pilot"` and still requires
+the `users` directory. For an API that manages its own accounts, set
+`database_profile = "application"` and a positive `secret_generation`.
+Supply only distinct `runtime` and `migrator` credentials of at least 32
+characters each through the existing protected `database_inputs` source.
+The [binding](bindings.tf) writes those two fields to that workspace only.
+
+Use the application profile with a product root adapted to that same
+two-field contract. Remove the pilot user secret, its grants and task
+references in the product repository. Keep authentication in the API.
+The [unmodified receipt example](../product/README.md) requires its own
+pilot profile. For an existing enrollment, review any profile change
+with a new secret generation, the matching product rollout and recovery
+plan. Do not rotate a neighbor's credentials.
+
+A production workspace can remain independently enrolled after an
+isolated rehearsal. Keep the evidence for the exact artifact and follow
+[retirement](#retire-a-project) for the temporary resources. Removing a
+registry entry alone cannot retire protected resources.
+
 ## Connect the protected credentials
 
 [Workspace enrollment](workspaces.tf) creates distinct HCP plan and apply
