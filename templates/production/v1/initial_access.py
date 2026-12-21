@@ -1,6 +1,7 @@
 """Temporary HCP Free access for the two initial, create-only account runs."""
 
 import datetime as dt
+import json
 import re
 
 import release
@@ -54,13 +55,13 @@ def prepare(target, phase, request_id):
     )
     if phase == "initial-trust":
         arn = target["administrator_arn"]
+        name = r"[A-Za-z0-9+=,.@_-]{1,64}"
+        role = re.fullmatch(f"arn:aws:sts::{account}:assumed-role/({name})/" + r"[A-Za-z0-9+=,.@_-]{2,64}", arn)
+        user = re.fullmatch(f"arn:aws:iam::{account}:user/(?:[A-Za-z0-9+=,.@_-]+/)*({name})", arn)
+        principal = role or user
         require(
-            re.fullmatch(
-                f"arn:aws:sts::{account}:assumed-role/" + r"[A-Za-z0-9+=,.@_-]{1,64}/[A-Za-z0-9+=,.@_-]{2,64}",
-                arn,
-            )
-            and not re.search(r":assumed-role/(gptclaw-(dev|foundation|tailscale)|deploy-|build-)", arn, re.I),
-            "expected the independent administrator session",
+            principal and not re.match(r"gptclaw-(dev|foundation|tailscale)|deploy-|build-", principal[1], re.I),
+            "expected the independent administrator identity",
         )
     else:
         require(
@@ -78,3 +79,30 @@ def configuration(target, phase):
     require(phase == "initial-account", "unknown initial phase")
     values = {k: target[k] for k in ("account_id", "region", "budget_usd", "alert_email")}
     return "gptclaw-foundation-" + target["account_id"], "foundation", {"account": values}
+
+
+def session_policy(target):
+    """Offline scope reduction for an existing, temporary AWS session."""
+    prepare(target, "initial-trust", "scope-only")
+    iam = "arn:aws:iam::" + target["account_id"]
+    roles = [iam + ":role/gptclaw-foundation-" + phase for phase in ("plan", "apply")]
+    grants = [iam + ":policy/gptclaw-foundation-" + phase for phase in ("plan", "apply")]
+    boundary = iam + ":policy/gptclaw-foundation-boundary"
+
+    def allow(actions, resources, **conditions):
+        statement = {"Effect": "Allow", "Action": ["iam:" + a for a in actions], "Resource": resources}
+        if conditions:
+            statement["Condition"] = {"ArnEquals": {"iam:" + k: v for k, v in conditions.items()}}
+        return statement
+
+    statements = [
+        allow(["GetOpenIDConnectProvider"], iam + ":oidc-provider/app.terraform.io"),
+        allow(["CreatePolicy", "TagPolicy", "GetPolicy", "GetPolicyVersion", "ListPolicyTags"], grants + [boundary]),
+        allow(["CreateRole"], roles, PermissionsBoundary=boundary),
+        allow(["TagRole", "GetRole", "ListRolePolicies", "ListAttachedRolePolicies", "ListRoleTags"], roles),
+        *[allow(["AttachRolePolicy"], role, PermissionsBoundary=boundary, PolicyARN=grant)
+          for role, grant in zip(roles, grants, strict=True)],
+    ]
+    policy = json.dumps({"Version": "2012-10-17", "Statement": statements}, separators=(",", ":"))
+    require(len(policy) <= 2048, "scope exceeds AWS session policy limit")
+    return policy

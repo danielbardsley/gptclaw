@@ -108,6 +108,28 @@ class Initial(unittest.TestCase):
             with self.assertRaises(launch.Blocked):
                 initial_access.prepare(dict(self.account, **changes), "initial-account", self.request)
 
+    def test_session_policy_only_scopes_the_selected_iam_resources(self):
+        target = dict(self.trust, administrator_arn="arn:aws:iam::111122223333:user/operators/example")
+        encoded = initial_access.session_policy(target)
+        self.assertLessEqual(len(encoded), 2048)
+        self.assertNotIn("*", encoded)
+        self.assertNotIn("administrator_arn", encoded)
+        statements = json.loads(encoded)["Statement"]
+        self.assertEqual(len(statements), 6)
+        self.assertEqual(statements[0]["Action"], ["iam:GetOpenIDConnectProvider"])
+        self.assertEqual(statements[0]["Resource"], "arn:aws:iam::111122223333:oidc-provider/app.terraform.io")
+        for stmt in statements:
+            for action in stmt["Action"]:
+                self.assertRegex(action, "^iam:(Get|List|Create|Tag|Attach)")
+        for stmt, phase in zip(statements[-2:], ("plan", "apply"), strict=True):
+            self.assertTrue(stmt["Resource"].endswith(":role/gptclaw-foundation-" + phase))
+            conditions = stmt["Condition"]["ArnEquals"]
+            self.assertTrue(conditions["iam:PolicyARN"].endswith(":policy/gptclaw-foundation-" + phase))
+            self.assertTrue(conditions["iam:PermissionsBoundary"].endswith(":policy/gptclaw-foundation-boundary"))
+        for user in ("operators/gptclaw-dev-host", "ops/deploy-alpha", "admin*", "operator/../"):
+            with self.assertRaises(launch.Blocked):
+                initial_access.session_policy(dict(target, administrator_arn="arn:aws:iam::111122223333:user/" + user))
+
     def test_refuse_unprotected_environment_or_changed_request_before_hcp(self):
         pointer = initial_access.prepare(self.trust, "initial-trust", self.request)
         self.assertEqual(set(pointer), {"request_id", "phase", "target_sha256"})

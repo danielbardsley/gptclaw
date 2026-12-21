@@ -12,6 +12,12 @@ mock_provider "aws" {
 mock_provider "tfe" {}
 
 variables {
+  bootstrap_session = {
+    AccessKeyId     = format("%s%016d", "ASIA", 0)
+    SecretAccessKey = "mock"
+    SessionToken    = "mock"
+    Expiration      = replace(timeadd(timestamp(), "30m"), "Z", "+00:00")
+  }
   initial = {
     account_id        = "111122223333"
     organization      = "example"
@@ -138,7 +144,7 @@ run "reject_different_session" {
   command = plan
   override_data {
     target = data.aws_caller_identity.operator
-    values = { arn = "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_AdministratorAccess_1234/another@example.com" }
+    values = { account_id = "111122223333", arn = "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_AdministratorAccess_1234/another@example.com" }
   }
   expect_failures = [terraform_data.admission]
 }
@@ -147,7 +153,7 @@ run "reject_different_account" {
   command = plan
   override_data {
     target = data.aws_caller_identity.operator
-    values = { account_id = "444455556666" }
+    values = { account_id = "444455556666", arn = "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_AdministratorAccess_1234/owner+test@example.com" }
   }
   expect_failures = [terraform_data.admission]
 }
@@ -182,4 +188,83 @@ run "reject_wildcard_session" {
     initial = merge(var.initial, { administrator_arn = "arn:aws:sts::111122223333:assumed-role/administrator/*" })
   }
   expect_failures = [var.initial]
+}
+
+run "allow_temporary_administrator_user_session" {
+  command = plan
+  variables {
+    initial = merge(var.initial, { administrator_arn = "arn:aws:iam::111122223333:user/admins/aws/owner+test@example.com" })
+  }
+  override_data {
+    target = data.aws_caller_identity.operator
+    values = { account_id = "111122223333", arn = "arn:aws:iam::111122223333:user/admins/aws/owner+test@example.com" }
+  }
+}
+
+run "reject_user_mismatch" {
+  command = plan
+  variables {
+    initial = merge(var.initial, { administrator_arn = "arn:aws:iam::111122223333:user/operator" })
+  }
+  override_data {
+    target = data.aws_caller_identity.operator
+    values = { account_id = "111122223333", arn = "arn:aws:iam::111122223333:user/another" }
+  }
+  expect_failures = [terraform_data.admission]
+}
+
+run "reject_deployment_user_in_path" {
+  command = plan
+  variables {
+    initial = merge(var.initial, { administrator_arn = "arn:aws:iam::111122223333:user/admins/Deploy-example" })
+  }
+  expect_failures = [var.initial]
+}
+
+run "reject_cross_account_user" {
+  command = plan
+  variables {
+    initial = merge(var.initial, { administrator_arn = "arn:aws:iam::444455556666:user/operator" })
+  }
+  expect_failures = [var.initial]
+}
+
+run "reject_permanent_key" {
+  command = plan
+  variables {
+    bootstrap_session = merge(var.bootstrap_session, { AccessKeyId = format("%s%016d", "AKIA", 0) })
+  }
+  expect_failures = [var.bootstrap_session]
+}
+
+run "reject_incomplete_session" {
+  command = plan
+  variables {
+    bootstrap_session = merge(var.bootstrap_session, { SessionToken = "" })
+  }
+  expect_failures = [var.bootstrap_session]
+}
+
+run "reject_expired_session" {
+  command = plan
+  variables {
+    bootstrap_session = merge(var.bootstrap_session, { Expiration = "2020-01-01T00:00:00Z" })
+  }
+  expect_failures = [var.bootstrap_session]
+}
+
+run "reject_excessive_lifetime" {
+  command = plan
+  variables {
+    bootstrap_session = merge(var.bootstrap_session, { Expiration = timeadd(timestamp(), "3h") })
+  }
+  expect_failures = [var.bootstrap_session]
+}
+
+run "reject_invalid_expiry" {
+  command = plan
+  variables {
+    bootstrap_session = merge(var.bootstrap_session, { Expiration = "invalid" })
+  }
+  expect_failures = [var.bootstrap_session]
 }

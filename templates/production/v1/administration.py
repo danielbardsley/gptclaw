@@ -151,6 +151,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--initial", action="store_true", help="Use only the initial HCP Free environment")
     commands = parser.add_subparsers(dest="operation", required=True)
+    commands.add_parser("session-policy").add_argument("path", type=Path)
     local = commands.add_parser("prepare")
     local.add_argument("path", type=Path)
     local.add_argument("phase", choices=[*EXPECTED, *initial_access.ADDITIONS])
@@ -160,6 +161,8 @@ def main():
         cmd.add_argument("request_id")
         cmd.add_argument("run_id", nargs="?", default="")
     args = parser.parse_args()
+    if args.operation == "session-policy":
+        return initial_access.session_policy(read(args.path))
     if args.operation == "prepare":
         validate = initial_access.prepare if args.phase in initial_access.ADDITIONS else prepare
         return validate(read(args.path), args.phase, args.request_id)
@@ -170,7 +173,8 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main(), sort_keys=True))
+        result = main()
+        print(result if isinstance(result, str) else json.dumps(result, sort_keys=True))
     except Blocked as exc:
         sys.exit(f"blocked: {exc}")
     except Exception:  # Never report private input, credentials or provider errors.

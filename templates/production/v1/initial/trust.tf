@@ -1,5 +1,5 @@
 variable "initial" {
-  description = "Approved account, HCP organization and exact temporary administrator session for initial trust."
+  description = "Approved account, HCP organization and exact temporary administrator identity for initial trust."
   nullable    = false
   type = object({
     account_id        = string
@@ -13,10 +13,15 @@ variable "initial" {
       can(regex("^[0-9]{12}$", var.initial.account_id)) &&
       can(regex("^[a-z]{2}-[a-z]+-[0-9]+$", var.initial.region)) &&
       can(regex("^[A-Za-z0-9_-]+$", var.initial.organization)) &&
-      can(regex("^arn:aws:sts::${var.initial.account_id}:assumed-role/[A-Za-z0-9+=,.@_-]{1,64}/[A-Za-z0-9+=,.@_-]{2,64}$", var.initial.administrator_arn)) &&
-      !can(regex("(?i):assumed-role/(gptclaw-(dev|foundation|tailscale)|deploy-|build-)", var.initial.administrator_arn))
+      (
+        can(regex("^arn:aws:sts::${var.initial.account_id}:assumed-role/[A-Za-z0-9+=,.@_-]{1,64}/[A-Za-z0-9+=,.@_-]{2,64}$", var.initial.administrator_arn)) ||
+        can(regex("^arn:aws:iam::${var.initial.account_id}:user/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]{1,64}$", var.initial.administrator_arn))
+      ) &&
+      !can(regex("(?i)^(gptclaw-(dev|foundation|tailscale)|deploy-|build-)",
+        startswith(var.initial.administrator_arn, "arn:aws:sts::") ? split("/", var.initial.administrator_arn)[1] : basename(var.initial.administrator_arn)
+      ))
     )
-    error_message = "Specify one commercial AWS account and region, HCP organization and independent administrator STS role session in that account."
+    error_message = "Specify one AWS account and region, HCP organization and independent IAM user or assumed administrator role session in that account."
   }
 }
 

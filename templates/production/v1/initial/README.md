@@ -56,7 +56,7 @@ out of the development host, chat, logs, request records and Git. Do not
 overwrite an existing token or rotate unrelated credentials.
 
 Before activation, agree the exact window, verify the temporary non-root
-AWS role session and authorize the HCP provider input. Record the owner,
+AWS session and authorize the HCP provider input. Record the owner,
 purpose, expiry in UTC, affected systems and removal checklist privately.
 The first run needs all of the following.
 
@@ -69,12 +69,13 @@ The first run needs all of the following.
   workspace. Confirm use of the same short-lived token as sensitive
   environment variable `TFE_TOKEN` in **gptclaw-bootstrap only** before
   adding it. HCP's normal run credential lacks this authority.
-- An approved temporary administrator STS role session in the same HCP
-  workspace as **sensitive environment variables** `AWS_ACCESS_KEY_ID`,
-  `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. The role must be
-  independent of Dev, product and foundation roles. Never supply root or
-  long-lived keys. Restrict the session to the existing issuer read and
-  initial foundation IAM operations. Keep AWS credentials out of GitHub.
+- One approved, scoped temporary AWS session in the same HCP workspace
+  as the **sensitive environment variable** `TF_VAR_bootstrap_session`.
+  The provider consumes the session through an ephemeral Terraform input.
+  Use the [temporary session procedure](#scope-the-temporary-aws-session)
+  after preparing the request. Never supply root, long-lived keys or
+  a session from Dev, product or foundation automation. Keep AWS
+  credentials out of GitHub.
 
 Use the shortest usable lifetime. Revoke on completion, interruption or
 expiry of the approved window, whichever comes first. If any input cannot
@@ -91,7 +92,7 @@ Git. Use exactly these fields. No credentials belong in the file.
 | `organization`, `workspace_id` | Exact HCP organization and workspace ID for this phase |
 | `account_id`, `region` | Approved 12-digit AWS account as a string and region |
 | `expires_at` | UTC in `YYYY-MM-DDTHH:MM:SSZ` form, at most two hours ahead and within the credential window |
-| `administrator_arn` | Trust only. Exact STS assumed-role session ARN reported by `aws sts get-caller-identity` for the approved session |
+| `administrator_arn` | Trust only. Exact IAM user or STS assumed-role ARN reported by `aws sts get-caller-identity` for the approved session |
 | `budget_usd`, `alert_email` | Account only. Approved positive whole-dollar monthly amount and single alert recipient |
 
 Run the offline helper using the selected phase and a new opaque request
@@ -107,6 +108,48 @@ Commit only the emitted three-field pointer as
 Check that no private data appears in Git or the PR. Supply the exact private
 JSON as the GitHub environment secret `INITIAL_TARGET`. The public request
 contains a fingerprint, request ID and phase. Run IDs and status are public.
+
+## Scope the temporary AWS session
+
+Use a trusted operator workstation with a recent AWS CLI v2. For an IAM
+administrator use [browser sign-in](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html)
+with MFA and a fresh dedicated CLI profile. Verify the AWS account and
+caller ARN privately. Use the same principal in the trust request.
+Confirm the CLI supports `aws sts get-scoped-credentials` with
+`--generate-cli-skeleton input`, which makes no request. Never create a
+long-lived key to get past a missing command or permission.
+
+After the request has merged, run the offline helper against that private
+target. Inspect the session policy locally. It grants only the issuer
+lookup, creation and reads for the named IAM resources, and the two
+phase-specific attachments. It cannot update the issuer, delete IAM
+resources or pass a role.
+
+```sh
+python3 -B administration.py session-policy /private/initial.json > /private/scope.json
+```
+
+Use [GetScopedCredentials](https://docs.aws.amazon.com/cli/latest/reference/sts/get-scoped-credentials.html)
+with that policy on the regional STS endpoint. It can only reduce
+permissions and lifetime. Request no more than the remaining session time.
+Use a trusted clipboard with history and syncing disabled, clear it promptly
+and do not display or save the credential response. For example, on macOS
+with the approved region and a profile named `gptclaw-initial`, the following
+command copies only the short-lived session object to the clipboard.
+
+```sh
+aws sts get-scoped-credentials --profile gptclaw-initial --region us-east-1 \
+  --policy file:///private/scope.json --query Credentials --output json \
+  --no-cli-pager | pbcopy
+```
+
+Paste that object directly into the sensitive HCP environment variable
+`TF_VAR_bootstrap_session` in `gptclaw-bootstrap`. Clear the clipboard.
+If the session is too short to review and confirm a plan, stop. Never
+substitute an unrestricted credential or refresh an in-flight plan.
+The provider checks the exact identity. Its ARN alone cannot prove that
+the scope reduction was applied. Verify the approved session issuance
+and expiry independently.
 
 ## Execute and reconcile
 
@@ -134,7 +177,7 @@ contains a fingerprint, request ID and phase. Run IDs and status are public.
    `observe` with the original request and known run ID. Reconcile privately
    in HCP if credentials expire. Never resubmit an ambiguous operation.
 4. Verify the resulting inventory and AWS role sessions independently.
-   After trust, immediately remove the three temporary AWS variables and
+   After trust, immediately remove `TF_VAR_bootstrap_session` and
    `TFE_TOKEN` from bootstrap. End the temporary AWS session per the
    approved access procedure. The new workspace uses only the three
    Terraform-managed OIDC settings. Prepare a new pointer for

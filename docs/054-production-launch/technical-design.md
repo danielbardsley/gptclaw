@@ -134,7 +134,7 @@ effective Terraform inputs with the uploaded file. The owner inspects
 all planned resources in HCP. Aggregate counts alone cannot prove scope.
 
 1. [Trust](../../templates/production/v1/initial/trust.tf) verifies the
-   independent STS session and existing HCP issuer. It creates a foundation
+   independent temporary AWS session and existing HCP issuer. It creates a foundation
    workspace and exact phase roles with a permissions boundary. Only the
    account budget is in scope. Remove temporary HCP provider and AWS
    access immediately after provisioning trust.

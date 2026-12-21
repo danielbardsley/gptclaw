@@ -152,10 +152,12 @@ the presence of the workflow.
 
 [Initial setup](../../templates/production/v1/initial/README.md) has offline
 evidence only. The pinned Terraform CLI passed formatting, backend-free
-initialization with read-only locks, validation and 13 mock plans across
-both new roots. Four additional synthetic checks on the packaged roots
+initialization with read-only locks, validation and 22 mock plans across
+both new roots. These cover temporary IAM user and assumed-role sessions,
+the approved identity and issuer, permanent key rejection, expired or
+incomplete sessions, phase grants and the account budget. Four additional synthetic checks on the packaged roots
 accepted matching inputs and rejected an overridden region for each.
-Nine administrative workflow tests passed, including owner dispatch,
+Ten administrative tests passed, including session policy scope, owner dispatch,
 main-only environment rules, expiry, empty state, locked runs, configuration
 binding, unexpected changes and a lost apply response. The 30 existing
 launch kit tests passed separately.
