@@ -38,5 +38,14 @@
         "mail": 0
       }
     }
+  },
+  "github_identity": {
+    "owner_id": 112233,
+    "repository_id": 123456789,
+    "required_checks": [
+      "required",
+      "product",
+      "persistence"
+    ]
   }
 }

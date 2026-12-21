@@ -161,3 +161,38 @@ verified_target(target) if {
 	r.change.before != null
 	r.change.actions == ["no-op"]
 }
+
+# Never replay initialization against an existing database. A missed
+# dispatch may only replace the expired schedule for the same job.
+deny contains "Initial migration on an existing target requires an isolated schedule correction" if {
+	existing
+	input.plan.variables.migration.value.prior_schema == 0
+	not missed_initialization
+}
+
+missed_initialization if {
+	recovery_window
+	"migration" in review.effects
+	has_database
+	previous.traffic == "closed"
+	previous.database_selected == "primary"
+	m := input.plan.variables.migration.value
+	previous.migration_digest == m.digest
+	previous.initialization_request == m.missed.request_id
+	m.missed.request_id != review.request_id
+	previous.active == m.slot
+	previous.slots == input.plan.variables.release.value.slots
+	m.missed.empty == true
+	m.missed.task_count == 0
+	observed := time.parse_rfc3339_ns(review.history.at)
+	observed >= time.parse_rfc3339_ns(concat("", [m.missed.at, "Z"])) + 300000000000
+	observed < time.parse_rfc3339_ns(concat("", [m.at, "Z"]))
+	edited := [r | some r in changes; r.change.actions != ["no-op"]]
+	count(edited) == 1
+	schedule := edited[0]
+	schedule.type == "aws_scheduler_schedule"
+	schedule.change.actions == ["delete", "create"]
+	schedule.change.before.schedule_expression == sprintf("at(%s)", [m.missed.at])
+	schedule.change.after.schedule_expression == sprintf("at(%s)", [m.at])
+	schedule.change.before.target == schedule.change.after.target
+}

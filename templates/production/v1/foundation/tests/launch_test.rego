@@ -70,3 +70,27 @@ test_restore_switch if {
 	count(deny) > 0 with input as fixture with input.plan as restored with input.plan.variables.launch_review.value as scope with input.plan.resource_changes as [service, instance, object.union(copy, {"change": {"actions": ["create"], "before": null}})]
 	count(deny) > 0 with input as fixture with input.plan as restored with input.plan.variables.launch_review.value as scope with input.plan.variables.launch_review.value.stage as "upgrade"
 }
+
+test_missed_initialization if {
+	at := "2026-12-21T07:30:00"
+	next := "2026-12-21T12:30:00"
+	migration := {"prior_schema": 0, "slot": "blue", "digest": "fixture", "at": next, "missed": {"request_id": "request-a", "at": at, "task_count": 0, "empty": true}}
+	schedule := {"address": "aws_scheduler_schedule.job[0]", "mode": "managed", "type": "aws_scheduler_schedule", "change": {
+		"actions": ["delete", "create"],
+		"before": {"schedule_expression": sprintf("at(%s)", [at]), "target": [{"arn": "fixture"}]},
+		"after": {"schedule_expression": sprintf("at(%s)", [next]), "target": [{"arn": "fixture"}]},
+	}}
+	scope := object.union(review, {"stage": "recover", "request_id": "request-b", "effects": ["migration", "recovery"], "history": object.union(history, {"at": "2026-12-21T10:00:00Z"}), "assets": [slot, db, schedule.address], "replacements": [schedule.address]})
+	before := object.union(prior, {"migration_digest": migration.digest, "initialization_request": "request-a"})
+	retry := {"resource_changes": [service, instance, schedule], "output_changes": {"deployment": {"before": before, "after": before}}, "variables": {"launch_review": {"value": scope}, "release": {"value": before}, "migration": {"value": migration}}}
+	count(deny) == 0 with input as fixture with input.plan as retry
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.variables.migration.value.missed as null
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.variables.migration.value.missed.request_id as "request-older"
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.variables.migration.value.missed.task_count as 1
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.variables.migration.value.digest as "other"
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.variables.launch_review.value.history.at as "2026-12-21T07:31:00Z"
+	modified := object.union(instance, {"change": {"actions": ["update"]}})
+	changed := object.union(schedule, {"change": {"after": {"target": [{"arn": "other"}]}}})
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.resource_changes as [service, modified, schedule]
+	count(deny) > 0 with input as fixture with input.plan as retry with input.plan.resource_changes as [service, instance, changed]
+}

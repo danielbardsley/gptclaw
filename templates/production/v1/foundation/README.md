@@ -44,6 +44,16 @@ A missing, overridden, failed or ambiguous outcome blocks confirmation.
 Keep the [full plan](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan)
 inside HCP. The apply team needs no workspace administration for that download.
 
+For an existing database the policy blocks initial migrations. To
+correct a missed dispatch the application must supply the previously
+applied initialization request ID in its deployment output. The new
+review needs a fresh request ID, a closed recovery window and a
+verified missed schedule. The only permitted change is replacement of
+that schedule with the same target, artifact and migration manifest.
+The operator must confirm that no task ran and the database is empty.
+An unknown outcome or an older implementation without this evidence
+requires separate investigation.
+
 ## Review an enrollment
 
 1. In `environments/foundation/config.json` put a single `registry` object
@@ -85,6 +95,28 @@ inside HCP. The apply team needs no workspace administration for that download.
    plan. Release only the new target's entry from `registrations` to that
    product and verify its protected `REGISTRATION_SHA`.
 
+## Protect the enrolled source
+
+For an immutable [GitHub OIDC subject](https://docs.github.com/en/actions/reference/security/oidc),
+set the project's `github_identity` to the numeric repository and owner IDs
+and verify the effective claim format. The build role trusts exactly
+`repo:OWNER@OWNER-ID/REPOSITORY@REPOSITORY-ID:environment:build`. A new
+owner needs a reviewed re-enrollment. Omit the object only for an
+existing repository that still uses legacy name-only claims. Never allow
+both forms as a fallback.
+
+Where this foundation owns main protection, specify `required_checks`
+inside that object. Verify the checks have run under the exact names.
+The [rule](repository.tf) enforces current status checks, an independent
+review after the latest push, administrator enforcement and no force pushes
+or branch deletion. If protection is managed elsewhere, omit the list and
+review the existing protection independently. Do not replace an existing
+rule or commit this opt-in without owner approval. Verify plan support
+for [reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+and [artifact attestations](https://docs.github.com/en/code-security/getting-started/github-security-features)
+before committing the enrollment. A private repository requires Enterprise
+Cloud for this workflow. See the [synthetic enrollment](tests/enrolled-api.json).
+
 ## Review product permissions before enrollment
 
 The account operator reviews [deployment roles](identity.tf), [service
@@ -102,6 +134,11 @@ A successful mock plan cannot prove IAM decisions in the target account.
   The default is false and static environments cannot enable it. If the
   visibility is unacceptable, stop ECS enrollment. This permission
   grants no secret value, task execution or cross-project mutation.
+- **Deployment status.** Only the container apply role reads its own
+  service and service deployment records while the [provider waits for
+  steady state](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/internal/service/ecs/service.go#L2133-L2216).
+  Match the [service and deployment ARNs](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ecs.html)
+  against the enrolled region, account, cluster and service prefix.
 - **Certificates.** [ACM RequestCertificate](https://docs.aws.amazon.com/service-authorization/latest/reference/list_acm.html)
   has no resource ARN at request time. Require the workload tag, DNS
   validation and a nonempty list of names all under the delegated zone.

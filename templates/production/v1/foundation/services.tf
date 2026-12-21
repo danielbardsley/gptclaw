@@ -103,6 +103,14 @@ resource "aws_iam_policy" "publish" {
     { Effect = "Allow", Action = local.write_named, Resource = local.resources[each.key] }
     ], each.value.static ? [] : [
     { Effect = "Allow", Action = "elasticloadbalancing:CreateWebACLAssociation", Resource = local.alb[each.key] }
+    ], each.value.static ? [] : [
+    # The provider waits for a steady service during create and update.
+    { Effect = "Allow", Action = ["ecs:ListServiceDeployments", "ecs:DescribeServiceDeployments"],
+      Resource = [
+        "arn:aws:ecs:${local.region_account}:service/${each.key}/${each.key}-*",
+        "arn:aws:ecs:${local.region_account}:service-deployment/${each.key}/${each.key}-*/*"
+      ]
+    }
   ]) })
 }
 resource "aws_iam_role_policy_attachment" "publish" {

@@ -17,6 +17,11 @@ variable "registry" {
     projects = map(object({
       repository = string
       reviewers  = set(number)
+      github_identity = optional(object({
+        owner_id        = number
+        repository_id   = number
+        required_checks = optional(set(string), [])
+      }))
       environments = map(object({
         domain                 = string
         static                 = optional(bool, false)
@@ -49,6 +54,10 @@ variable "registry" {
         can(regex("^[a-z][a-z0-9]{2,11}$", id)) &&
         !contains(var.registry.retired, id) &&
         can(regex("^[A-Za-z0-9][A-Za-z0-9_.-]+$", p.repository)) &&
+        (p.github_identity == null ? true : (
+          alltrue([for n in [p.github_identity.owner_id, p.github_identity.repository_id] : n > 0 && floor(n) == n]) &&
+          alltrue([for check in p.github_identity.required_checks : length(trimspace(check)) > 0])
+        )) &&
         length(p.reviewers) > 0 && length(p.reviewers) <= 6 &&
         length(p.environments) > 0 &&
         alltrue([for env, v in p.environments :

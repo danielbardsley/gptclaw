@@ -99,7 +99,8 @@ platform improvements out of this sequence.
 - [x] **T05b** Supply the independent [management bootstrap](../../templates/production/v1/bootstrap/README.md)
   and exercise a temporary API rehearsal with a separate production
   allocation and a neighboring project. Check the protected phases,
-  mandatory policy and opt-in regional task definition visibility in
+  mandatory policy, missed initialization, immutable GitHub subjects,
+  main protection and opt-in regional task definition visibility in
   [offline plans](acceptance.md#management-and-api-enrollment).
   Issuer authorization, effective IAM access, live isolation and
   enrollment remain open under T05. **PL-AC02, PL-AC03, PL-AC09**

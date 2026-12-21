@@ -32,7 +32,7 @@ resource "aws_iam_role" "build" {
       Principal = { Federated = local.github_issuer }
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-        "token.actions.githubusercontent.com:sub" = "repo:${var.registry.github_owner}/${each.value.repository}:environment:build"
+        "token.actions.githubusercontent.com:sub" = "repo:${local.subject_repository[each.key]}:environment:build"
       } }
     }]
   })

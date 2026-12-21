@@ -73,14 +73,21 @@ verification during authorized enrollment.
 On 21 December 2026 the [bootstrap](../../templates/production/v1/bootstrap/README.md)
 and [foundation](../../templates/production/v1/foundation/README.md) passed
 Terraform 1.16.5 formatting, backend-free initialization with the existing
-read-only locks and validation. All 10 bootstrap and 23 foundation mock
+read-only locks and validation. All 10 bootstrap and 25 foundation mock
 tests passed. The bootstrap tests exercise independent account selection,
 the exact HCP issuer and phase, protected main environments, mandatory
 workspace policy, private state and rejection of mismatched sealed keys.
-The [two API plans](../../templates/production/v1/foundation/tests/enrolled-api.tftest.hcl)
-compare the same separate staging and production allocations before and
-after reserving a second project in a synthetic account. They check
-named permissions and allocations. No remote provider operation ran.
+The [API plans](../../templates/production/v1/foundation/tests/enrolled-api.tftest.hcl)
+compare separate staging and production allocations before and after
+reserving a second project in a synthetic account. They check immutable
+GitHub subjects, main protection, allocations and rejection of a reused
+repository name. [Permission checks](../../templates/production/v1/foundation/tests/permissions.tftest.hcl)
+limit service rollout status to the container workload's apply phase.
+
+All nine [policy tests](../../templates/production/v1/foundation/tests/launch_test.rego)
+passed with OPA 1.23.3. They include the closed recovery case for a missed
+initialization. A different prior request, started job, edited target or
+database change blocked the plan. No remote provider operation ran.
 
 Before enabling ECS, review the [regional visibility limit](../../templates/production/v1/foundation/README.md#review-product-permissions-before-enrollment).
 The new grant defaults off. Verify the administrative trust path,

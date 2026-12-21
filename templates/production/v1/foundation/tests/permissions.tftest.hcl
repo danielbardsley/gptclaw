@@ -49,6 +49,23 @@ run "regional_definition_metadata_and_waf" {
   }
 }
 
+run "steady_service_wait_is_scoped_to_the_apply_workload" {
+  command = plan
+  assert {
+    condition = (
+      one([for s in jsondecode(aws_iam_policy.publish["alpha-staging"].policy).Statement :
+        toset(s.Resource) == toset([
+          "arn:aws:ecs:eu-west-2:000000000000:service/alpha-staging/alpha-staging-*",
+          "arn:aws:ecs:eu-west-2:000000000000:service-deployment/alpha-staging/alpha-staging-*/*"
+        ]) if try(toset(s.Action) == toset(["ecs:ListServiceDeployments", "ecs:DescribeServiceDeployments"]), false)
+      ]) &&
+      !strcontains(aws_iam_policy.read["alpha-staging"].policy, "ServiceDeployments") &&
+      !strcontains(aws_iam_policy.publish["bravo-staging"].policy, "ServiceDeployments")
+    )
+    error_message = "Only the container apply role needs its own service and deployment metadata."
+  }
+}
+
 run "dns_validation_and_security_group_ownership" {
   command = plan
   assert {
