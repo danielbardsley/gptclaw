@@ -26,7 +26,7 @@ incident process. Keep unrelated projects running.
 | Actual state | Next step |
 |---|---|
 | First launch | Keep the route closed and sending disabled. Retain the database, backups and any writes. Prove withdrawal externally. Prepare a corrected candidate and a new review. |
-| Prior artifact remains compatible | Confirm digest, client and schema compatibility. Restore the matching source tree and attested manifest in a reviewed change. Restore selection and worker ownership via Terraform. Verify only one active consumer group. |
+| Prior artifact remains compatible | Confirm digest, client and schema compatibility. Restore the matching source tree and original manifest in a reviewed change. Recheck the [build evidence](rehearse-production-launch.md) for the enrolled profile. Restore selection and worker ownership via Terraform. Verify only one active consumer group. |
 | Incompatible or partial migration | Keep writes controlled. Reconcile the exact locked job and ledger before any new work. Prefer a rehearsed forward correction. Never reset or blindly downgrade the database. |
 | Restore required | Verify backup identity, source, schema and recovery point. Use Terraform to restore a separate isolated target. Retain the source. Verify integrity, known rows, scoped reads and writes. Measure recovery time and loss against limits. Reconcile intervening writes and obtain explicit authorization for any loss before switching. |
 

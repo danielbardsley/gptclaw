@@ -1,7 +1,7 @@
 # Launch a product for the first time
 
-The project owner approves exact effects. The product operator and independent
-reviewer need a [registered target](manage-production-projects.md), matching
+The project owner approves exact effects. The operator needs a
+[registered target](manage-production-projects.md), matching
 [rehearsal](rehearse-production-launch.md), a release record and reviewed
 workflow. Check privacy, security, current capacity, cost, alert delivery,
 tested recovery and numeric stop thresholds for error rate, latency, resource
@@ -12,15 +12,16 @@ dispatch.
 
 Use this procedure for each separately reviewed change, including withdrawal
 and retirement. Every production asset must be managed by committed Terraform
-through protected GitHub Actions and remote HCP Terraform. Prohibit local
+through GitHub Actions and remote HCP Terraform. Prohibit local
 applies, manual provisioning, direct AWS writes, imperative provisioners,
 production image pushes and bucket sync. A missing workflow, registration or
-trusted execution path blocks dispatch.
+trusted execution path blocks dispatch. For the public GptClaw foundation,
+use its [dedicated workflow and private records](manage-production-projects.md)
+instead of the product interface below.
 
-1. Resolve the actual protected repository and reviewed `main` commit.
-   Verify the adopted workflow against its contract. In the v1 kit,
-   `workflows/launch.yml` is an inert template. The installed interface is
-   `.github/workflows/launch.yml` with the structured inputs below. Check
+1. Verify the repository and current `main` commit. Match the installed
+   `.github/workflows/launch.yml` to the enrolled template, either
+   `workflows/launch.yml` or `workflows/operator-launch.yml`. Check
    launch, inventory and release records using the
    [offline procedure](assess-production-readiness.md) as applicable.
 2. Bind product, account, environment, HCP workspace, source and configuration
@@ -30,8 +31,12 @@ trusted execution path blocks dispatch.
    belong exclusively to the authorized foundation operator.
 3. Use the request ID from the reviewed `environments/<target>/release.json`.
    Dispatch each authorized mutation once. Record GitHub and HCP IDs, time,
-   polling interval and deadline. Respect `{target}-plan` and
-   `{target}-apply` protected environments and separate approvals.
+   polling interval and deadline. The reviewed profile requires independent
+   approval in `{target}-plan` and `{target}-apply` protected environments.
+   For the sole-operator profile the registered owner manually dispatches
+   plan and apply on the same current `main` commit, without GitHub
+   environments or reruns. Both require review of the mandatory HCP policy
+   outcome and the exact plan before apply.
 
 | Operation | Input and required result |
 |---|---|
@@ -50,7 +55,7 @@ trusted execution path blocks dispatch.
    ten seconds apart. For a product with a different reviewed observer,
    use its documented interval and deadline. Stop if the installed workflow
    and approved contract disagree. If ambiguous, stop with unknown outcome. Do not
-   redispatch, approve an outstanding gate yourself or cancel another run.
+   redispatch, bypass independent review or cancel another run.
    Reconcile inventory, release identity and behavior after a successful apply.
 
 ## First customer traffic

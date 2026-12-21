@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -18,6 +19,7 @@ sys.path.insert(0, str(KIT))
 import launch
 import probe
 import release
+import sole_operator
 import static_candidate
 
 sys.path.pop(0)
@@ -284,7 +286,16 @@ class Kit(unittest.TestCase):
                 )
 
     def test_foundation_plan_apply_and_resume(self):
-        repo = "fixture/foundation"
+        self.exercise_foundation()
+
+    def test_private_foundation_plan_apply_and_resume(self):
+        self.exercise_foundation(single_operator=True)
+
+    def test_gptclaw_foundation_plan_apply_and_resume(self):
+        self.exercise_foundation(single_operator=True, public=True)
+
+    def exercise_foundation(self, single_operator=False, public=False):
+        repo = "fixture/gptclaw" if public else "fixture/foundation"
         env = {
             "GITHUB_REPOSITORY": repo,
             "GITHUB_EVENT_NAME": "workflow_dispatch",
@@ -299,6 +310,26 @@ class Kit(unittest.TestCase):
             "FOUNDATION_REGION": "us-east-1",
             "FOUNDATION_ACCOUNT": "000000000000",
         }
+        if single_operator:
+            owner, repo_id = ("8332832", "1358399482") if public else ("21", "22")
+            env.update(
+                RELEASE_PROFILE="gptclaw-foundation" if public else "single-operator",
+                RELEASE_OPERATOR_ID=owner, PROJECT_OWNER_ID=owner,
+                GITHUB_ACTOR_ID=owner, GITHUB_REPOSITORY_OWNER_ID=owner,
+                GITHUB_REPOSITORY_ID=repo_id, RELEASE_REPOSITORY_ID=repo_id,
+                GITHUB_REF_PROTECTED="false", GITHUB_WORKFLOW_SHA=env["GITHUB_SHA"],
+            )
+            self.enterContext(patch.object(sole_operator, "github_json", return_value={
+                "id": int(repo_id), "owner": {"id": int(owner), "type": "User"}, "full_name": repo,
+                "default_branch": "main", "visibility": "public" if public else "private",
+                "fork": False, "archived": False,
+            }))
+        if public:
+            env["HCP_ORG"] = "example"
+            env["GITHUB_WORKFLOW_REF"] = repo + "/.github/workflows/foundation.yml@refs/heads/main"
+            fields = ["FOUNDATION_ACCOUNT", "FOUNDATION_REGION", "HCP_ORG", "HCP_WORKSPACE", "HCP_WORKSPACE_ID"]
+            target = "\n".join(env.pop(k) for k in fields)
+            env["FOUNDATION_TARGET_SHA"] = hashlib.sha256(target.encode()).hexdigest()
         config = {"registry": launch.read(Path("foundation/tests/registry.json"))}
         addr = "terraform_data.admission"
         record = {
@@ -352,7 +383,7 @@ class Kit(unittest.TestCase):
         actions = []
 
         def api(path, payload=None):
-            if path == "/organizations/fixture/workspaces/account":
+            if path == ("/organizations/example/workspaces/account" if public else "/organizations/fixture/workspaces/account"):
                 return {"data": workspace}
             if path == "/runs/run-123":
                 run["attributes"]["message"] = remote.submit.call_args.args[1]
@@ -379,7 +410,11 @@ class Kit(unittest.TestCase):
 
         remote.api.side_effect = api
 
+        bundle = {"workspace_id": "ws-123", "release": record, "config": config}
+
         def operate(operation, rid=""):
+            if public:
+                os.environ["FOUNDATION_RECORDS"] = json.dumps(bundle)
             return release.execute(remote, operation, "foundation", "fixture-001", rid)
 
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp), patch.dict(
@@ -387,8 +422,19 @@ class Kit(unittest.TestCase):
         ), patch.object(release, "current_main"), patch("builtins.print"):
             directory = Path("environments/foundation")
             directory.mkdir(parents=True)
-            for name, obj in (("config", config), ("release", record)):
-                (directory / (name + ".json")).write_text(json.dumps(obj))
+            if public:
+                request = directory / "request.json"
+                request.write_text(json.dumps({"request_id": "fixture-001", "sha256": launch.digest(bundle)}))
+                with patch.dict(bundle, workspace_id="ws-999"), self.assertRaises(launch.Blocked):
+                    operate("plan")
+                with patch.dict(os.environ, FOUNDATION_TARGET_SHA="f" * 64), self.assertRaises(launch.Blocked):
+                    operate("plan")
+                with self.assertRaises(launch.Blocked):
+                    release.execute(remote, "plan", "production", "fixture-001", "")
+                self.assertFalse(remote.mock_calls)
+            else:
+                for name, obj in (("config", config), ("release", record)):
+                    (directory / (name + ".json")).write_text(json.dumps(obj))
             Path("foundation").mkdir()
             Path("foundation/.terraform.lock.hcl").write_text("# fixture")
             Path("foundation/launch.rego").write_text("package gptclaw")

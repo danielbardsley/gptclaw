@@ -68,13 +68,71 @@ These checks exercise the field selection, target workspace and generation.
 Provider-side delivery of protected values and live isolation still need
 verification during authorized enrollment.
 
+## Management and API enrollment
+
+On 21 December 2026 the [bootstrap](../../templates/production/v1/bootstrap/README.md)
+and [foundation](../../templates/production/v1/foundation/README.md) passed
+Terraform 1.16.5 formatting, backend-free initialization with the existing
+read-only locks and validation. All 10 bootstrap and 25 foundation mock
+tests passed. The bootstrap tests exercise independent account selection,
+the exact HCP issuer and phase, protected main environments, mandatory
+workspace policy, private state and rejection of mismatched sealed keys.
+The [API plans](../../templates/production/v1/foundation/tests/enrolled-api.tftest.hcl)
+compare separate staging and production allocations before and after
+reserving a second project in a synthetic account. They check immutable
+GitHub subjects, main protection, allocations and rejection of a reused
+repository name. [Permission checks](../../templates/production/v1/foundation/tests/permissions.tftest.hcl)
+limit service rollout status to the container workload's apply phase.
+
+All nine [policy tests](../../templates/production/v1/foundation/tests/launch_test.rego)
+passed with OPA 1.23.3. They include the closed recovery case for a missed
+initialization. A different prior request, started job, edited target or
+database change blocked the plan. No remote provider operation ran.
+
+Before enabling ECS, review the [regional visibility limit](../../templates/production/v1/foundation/README.md#review-product-permissions-before-enrollment).
+The new grant defaults off. Verify the administrative trust path,
+effective grants and independent approvals, attempt a denied plan,
+verify actual separation and capture a repeat no-change plan in the
+selected account. These live checks remain open.
+
+## Private sole-operator profile
+
+The previous results describe the reviewed profile. The project owner
+selected the [sole-operator procedure](../../templates/production/v1/sole-operator.md)
+for private repositories. For T05c, collect the numeric repository and
+owner identity checks, build run, scanned digest, authorized request and
+exact HCP run. GitHub approval gates and artifact attestations are outside
+this profile. Live proof of restricted writer access, phase permissions,
+credential rotation, policy denial, independent neighboring workspaces and
+the unchanged private preview remains pending.
+
+## Public GptClaw foundation
+
+The project owner selected the existing public repository to host the
+[foundation workflow](../../.github/workflows/foundation.yml). Product
+repositories remain private. For T05d, live verification of the administrative
+trust path, sealed request binding, target identity, public log redaction,
+exact HCP run and independent development and product permissions remains
+pending. Record only opaque request IDs, run IDs and status publicly.
+Keep private observations in the authorized private record.
+
+On 21 December 2026, Terraform 1.16.5 formatting and validation passed
+for both roots with 25 bootstrap and 35 foundation mock plans. The 30
+production kit tests include simulated dispatch, policy refusal, exact
+run confirmation, lost receipts and duplicate prevention for all three
+management configurations. They reject changed private records, a different
+target fingerprint and public product dispatch. The 30 workflow and project
+skill checks passed separately. No provider writes or live secret bindings
+were exercised.
+
 ## Evidence still required
 
 Every criterion remains open for the indicated trial or owner review.
 Record the selected account and repository scope, approved effects, revision,
-signed artifact, configuration hash, times, sanitized GitHub and HCP run
-references, observations, cleanup costs and owner disposition in the eventual
-product release record. Never copy credentials, plan bodies or message content.
+artifact digest and profile-specific build evidence, configuration hash,
+times, sanitized GitHub and HCP run references, observations, cleanup costs
+and owner disposition in the eventual product release record. Never copy
+credentials, plan bodies or message content.
 
 | Criterion | Current evidence | Next verification |
 |---|---|---|
@@ -90,7 +148,8 @@ product release record. Never copy credentials, plan bodies or message content.
 
 ## Next authorized milestone
 
-The project owner selects management and pilot repositories, account, region,
+The project owner confirms administrative trust and selects the private
+pilot repositories, account, region,
 domain, test recipients, service objectives, spending limit and permitted
 staging and recovery actions. Resolve missing provider support and limits
 before the dependent operation. Start with the [registration runbook](../../runbooks/manage-production-projects.md)

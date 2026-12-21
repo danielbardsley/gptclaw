@@ -1,0 +1,51 @@
+{
+  "repository": "alphaapi",
+  "reviewers": [
+    10000
+  ],
+  "environments": {
+    "staging": {
+      "domain": "trial",
+      "cidr": "10.1.0.0/16",
+      "database_profile": "application",
+      "regional_task_metadata": true,
+      "secret_generation": 1,
+      "budget_usd": 500,
+      "peak": {
+        "vpc": 1,
+        "addresses": 4,
+        "alb": 1,
+        "rds": 2,
+        "compute": 8,
+        "certificates": 1,
+        "mail": 0
+      }
+    },
+    "production": {
+      "domain": "api",
+      "cidr": "10.3.0.0/16",
+      "database_profile": "application",
+      "regional_task_metadata": true,
+      "secret_generation": 1,
+      "budget_usd": 500,
+      "peak": {
+        "vpc": 1,
+        "addresses": 4,
+        "alb": 1,
+        "rds": 2,
+        "compute": 8,
+        "certificates": 1,
+        "mail": 0
+      }
+    }
+  },
+  "github_identity": {
+    "owner_id": 112233,
+    "repository_id": 123456789,
+    "required_checks": [
+      "required",
+      "product",
+      "persistence"
+    ]
+  }
+}

@@ -18,7 +18,11 @@ unknowns. With a reviewed v1 kit, run only the relevant local checks against
 sanitized records. If absent, report the missing interface and continue the
 manual review. Never fetch production credentials, plans or raw logs.
 
-Review only the applicable operational procedure for the requested decision.
+Identify the enrolled profile for each repository. A private personal
+repository can use the sole-operator profile for management or a container
+product. The public GptClaw exception covers foundation management only.
+Teams and static sites use the reviewed profile. Preserve existing protections.
+Never change profiles to bypass a failed check.
 
 | Decision | Evidence to inspect |
 |---|---|

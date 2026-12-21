@@ -10,9 +10,10 @@ The [private project schema](../../schemas/project/v4.schema.json) requires
 private ingress. The [web starter](../../templates/apps/releases/notes-postgres/1.2.0/web/next.config.ts)
 and [API settings](../../templates/apps/releases/notes-postgres/1.2.0/api/src/fastapi_app/settings.py)
 derive a project prefix. The [mobile binding](../../runbooks/manage-mobile-backends.md)
-also enforces a private target. Keep all three contracts intact. The host workflow cannot deploy a product. Adopt the
-[versioned kit](../../templates/production/v1/README.md) in separate
-management and product repositories. The [reference application](../../templates/production/v1/pilot/README.md)
+also enforces a private target. Keep all three contracts intact. The host
+workflow cannot deploy a product. Use the [versioned kit](../../templates/production/v1/README.md)
+in public GptClaw for the foundation and in each private product repository
+for its own deployments. The [reference application](../../templates/production/v1/pilot/README.md)
 uses controlled tester accounts. See [verification](acceptance.md) for the
 limits of the offline and CI evidence.
 
@@ -47,7 +48,7 @@ development host account is the approved target.
 |---|---|---|
 | Account foundation | Account-wide trust, shared DNS parents, regional policies, quota and network allocations, aggregate billing alerts and project registry | Dedicated foundation workflow and HCP workspace |
 | Project enrollment | Immutable project ID, repository and environment bindings, delegated zones, workspace access, role boundaries and budget allocation | Foundation workflow, scoped to the reviewed registration |
-| Project and environment | Service and release, network, data, secrets, mail identities, logs, alarms and domain records within the assigned zone | That project's protected workflow and environment-specific HCP workspace |
+| Project and environment | Service and release, network, data, secrets, mail identities, logs, alarms and domain records within the assigned zone | That project's enrolled workflow and environment-specific HCP workspace |
 
 1. Reserve an immutable project ID, repository, regions, domains, sender
    identities, CIDR ranges, capacity and budget in a reviewed registry.
@@ -87,24 +88,24 @@ A request for Alpha's hostname from Bravo must fail before an apply.
 ## The only provisioning and deployment path
 
 ```text
-product PR → reviewed commit on main → protected GitHub Actions
-  → remote HCP Terraform plan → review of that run → gated apply of that run
+product PR → reviewed commit on main → manual GitHub Actions dispatch
+  → remote HCP Terraform plan → review of that run → apply by exact run ID
   → observe asset inventory, deployed digests and health → accept or recover
 ```
 
 GptClaw supplies versioned examples and tests. Each product pins its own
 Terraform, providers, modules and workflow revisions. Instantiate the same product root
 with different reviewed inputs in independent staging and production HCP
-workspaces. Use a separate foundation root. None shares host state.
-Use remote execution, no direct VCS runs or automatic applies. Use a separately
-protected foundation root for new workspaces, environment protections and
-identity trust. It needs an existing authorized management workflow and HCP
-trust anchor. If absent, record the bootstrap gap and design that path first.
+workspaces. None shares host state. Use remote execution, no direct VCS runs
+or automatic applies. Use a dedicated foundation root for new workspaces,
+GitHub bindings and identity trust. It needs an existing administrative
+workflow and HCP trust anchor. If absent, record the bootstrap gap and
+design that path first.
 No hand-created first production resource or inherited host bootstrap access.
 
 | Terraform scope | Assets covered |
 |---|---|
-| Foundation | Project-specific GitHub environments and protections, HCP workspaces and variable bindings, OIDC trust, phase roles, project allocations and budgets |
+| Foundation | Project-specific GitHub variables, sealed credentials and any selected protections, HCP workspaces and variable bindings, OIDC trust, phase roles, project allocations and budgets |
 | Project network and identity | VPC, subnets, security groups, egress, workload roles, application identity configuration and encryption keys |
 | Service | Image repositories and access policies, clusters, task definitions, services, autoscaling, storage and policies, versioned static files, runtime configuration, jobs and migration triggers |
 | Public entry | Domains and delegation where needed, DNS, certificate requests and validation records, listeners, routing, distributions, origin controls, rate and firewall rules |
@@ -118,8 +119,8 @@ prerequisites. They confer no alternate creation path. An existing shared
 dependency needs evidence of its Terraform ownership and approved use.
 An import alone cannot prove compliant creation.
 
-PR checks run without deployment credentials. Use pinned actions, protected
-branches, minimal token scopes and separate approval for apply. GitHub submits
+PR checks run without deployment credentials. Use pinned actions, minimal
+token scopes and a separate dispatch for apply. GitHub submits
 the reviewed configuration through the [HCP run workflow](https://developer.hashicorp.com/terraform/cloud-docs/run/api).
 HCP assumes [phase-specific AWS roles](https://developer.hashicorp.com/terraform/cloud-docs/dynamic-provider-credentials/aws-configuration)
 bound to the exact organization, project and workspace. The apply role cannot
@@ -138,7 +139,7 @@ identity never needs to download the full plan or administer the workspace. Publ
 Reconcile declared addresses, plan changes and provider inventory after apply
 and on a schedule. Investigate mismatches through a corrective PR.
 
-CI builds, scans and attests immutable inputs in an isolated build environment.
+CI builds and scans immutable inputs in an isolated build environment.
 It pushes images only to that project's Terraform-managed ECR build registry
 outside production. Terraform grants scoped pull-only access to the workloads
 and pins the approved digest in each task definition. Retain deployed and
@@ -156,6 +157,58 @@ Use AWS Secrets Manager for production, consistent with
 values or verified [ephemeral inputs and write-only arguments](https://developer.hashicorp.com/terraform/language/manage-sensitive-data).
 Bind only references to workloads. Rehearse rotation, workload refresh,
 rejection of stale access and recovery without printing values.
+
+### Choose the workflow per repository
+
+Without an operator ID the reviewed profile retains its independent GitHub
+environment reviews, protected branch and artifact attestations. For private
+personal repositories use the [sole-operator procedure](../../templates/production/v1/sole-operator.md).
+Select it independently at management bootstrap and project enrollment.
+Require the numeric operator ID to equal the repository owner's ID, pin the
+repository ID and omit reviewers and required checks. Terraform binds
+repository variables and distinct per-phase repository secrets. It creates
+no GitHub environments or branch rules for these entries. Both profiles
+can share a registry without sharing deployment credentials or state.
+
+For the sole operator, use the original successful container build run,
+source tree, manifest and digest as build evidence. Omit attestations,
+signatures and the release record's `gates` field. The build role trusts the
+immutable GitHub subject for this repository on `refs/heads/main`. It can
+push to the project build registry. Only HCP uses the AWS deployment roles.
+The owner dispatches plan and then apply against the same current main
+commit, request and target after reviewing that HCP run. The mandatory
+HCP policy, cost, scan, backup and same-digest rehearsal checks still apply.
+
+These checks rely on trusted workflow code. Any writer able to modify that
+code can access repository secrets or change the checks. A repository-level
+apply secret cannot enforce independent approval. Review repository write
+access and installed apps before enrollment. Suspend use and rotate affected
+credentials if that trust changes. Never infer a switch to this profile from
+a failed protection or attestation check.
+
+### Run the foundation from public GptClaw
+
+Only the original GptClaw repository can use the
+[public foundation procedure](../../templates/production/v1/sole-operator.md#manage-the-foundation-from-public-gptclaw).
+The independent administrative workspace opts in with
+`management.public_foundation = true`, repository ID `1358399482` and
+operator and owner ID `8332832`. It sets `PUBLIC_FOUNDATION=true` and
+pins the account, region, organization, workspace and workspace ID in
+`FOUNDATION_TARGET_SHA`. The [workflow](../../.github/workflows/foundation.yml)
+runs in `templates/production/v1` with `RELEASE_PROFILE=gptclaw-foundation`
+and a fixed foundation target. It has no product or Dev deployment path.
+
+Each public `environments/foundation/request.json` in that directory contains
+only `request_id` and the canonical JSON fingerprint of the private object
+with fields `release`, `config` and `workspace_id`. Limit its UTF-8 cleartext
+to 32 KiB including whitespace. The approved issuer seals the private
+object under the current repository Actions key. Administrative Terraform
+binds it to `FOUNDATION_RECORDS` for each new request while retaining
+the two phase credentials. Keep the public pointer and private binding
+together through plan, apply and observation. Reconcile every outstanding
+run before replacing the binding. Treat request IDs, run IDs and status as
+public. Keep all private input data, inventories and provider details out
+of public Git and Actions logs.
 
 ## Public addresses and client behavior
 
@@ -264,7 +317,7 @@ preparation authorizes a dispatch.
 Every operation has a fixed input schema, one request ID, GitHub and HCP run
 IDs, a polling deadline and a lookup for a lost receipt. Reconcile before
 retry. If ambiguous, report unknown and stop. Honor existing exact approval,
-retain protected gates and separate authorization for infrastructure,
+retain existing protections and separate authorization for infrastructure,
 public traffic, unrestricted transactional sending and data-changing recovery.
 Do not cancel another run.
 
@@ -300,7 +353,8 @@ with the [quality contract](../../templates/apps/releases/notes-postgres/1.2.0/q
 use `python3 checks/gptclaw_quality.py verify --engine podman` locally and
 `python3 checks/gptclaw_quality.py verify --engine docker` in isolated CI.
 Require frozen dependencies, formatting, lint, strict types, tests, build,
-security and the CI `required` result. Retain Python critical module coverage
+security and the CI `required` result where configured. The sole-operator
+profile adds no GitHub required checks. Retain Python critical module coverage
 of at least 80% statements and branches, API compatibility, migration,
 accessibility and performance checks where applicable. Custom stacks must
 map equivalents and record gaps, owner, rationale and review disposition.
@@ -316,9 +370,9 @@ and operating targets before the dependent trial.
 | Requirements | Design evidence | Tasks | Acceptance |
 |---|---|---|---|
 | PL-01, PL-09 | Assessment, package selection and independent use | T03, T04, T11 | PL-AC01, PL-AC08 |
-| PL-02, PL-03 | Terraform inventory, protected runs and identity tests | T05, T06, T09, T10, T11 | PL-AC02, PL-AC03, PL-AC07, PL-AC09 |
+| PL-02, PL-03 | Terraform inventory, profile and identity tests | T05, T05c, T05d, T06, T09, T10, T11 | PL-AC02, PL-AC03, PL-AC07, PL-AC09 |
 | PL-04 | Ingress, clients and authorization | T06, T07, T08 | PL-AC04, PL-AC06 |
 | PL-05 | Migration and measured recovery | T07, T08, T09 | PL-AC05, PL-AC06 |
 | PL-06 | Delivery and receiving tests | T07, T08, T09 | PL-AC06 |
-| PL-07, PL-08 | Approval, release observation and recovery | T05, T08, T09, T10, T11 | PL-AC02, PL-AC05, PL-AC07, PL-AC09 |
-| PL-10 | Shared account registration, lifecycle and isolation | T03, T05, T10 | PL-AC09 |
+| PL-07, PL-08 | Approval, release observation and recovery | T05, T05c, T08, T09, T10, T11 | PL-AC02, PL-AC05, PL-AC07, PL-AC09 |
+| PL-10 | Shared account registration, lifecycle and isolation | T03, T05, T05c, T05d, T10 | PL-AC09 |

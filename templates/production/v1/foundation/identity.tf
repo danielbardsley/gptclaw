@@ -32,7 +32,7 @@ resource "aws_iam_role" "build" {
       Principal = { Federated = local.github_issuer }
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-        "token.actions.githubusercontent.com:sub" = "repo:${var.registry.github_owner}/${each.value.repository}:environment:build"
+        "token.actions.githubusercontent.com:sub" = "repo:${local.subject_repository[each.key]}:${each.value.operator_id == null ? "environment:build" : "ref:refs/heads/main"}"
       } }
     }]
   })
@@ -108,5 +108,8 @@ resource "aws_iam_role_policy" "phase" {
       { Effect = "Allow", Action = ["iam:CreateRole"], Resource = local.runtime_roles[each.value.name], Condition = { StringEquals = { "iam:PermissionsBoundary" = aws_iam_policy.runtime[each.value.name].arn } } },
       { Effect = "Allow", Action = ["iam:TagRole", "iam:UntagRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole", "iam:UpdateAssumeRolePolicy"], Resource = local.runtime_roles[each.value.name] },
       { Effect = "Allow", Action = "iam:PassRole", Resource = local.runtime_roles[each.value.name], Condition = { StringEquals = { "iam:PassedToService" = ["ecs-tasks.amazonaws.com", "scheduler.amazonaws.com"] } } }
-  ] : rule if each.value.phase == "apply"]) })
+    ] : rule if each.value.phase == "apply"], each.value.phase == "apply" && !each.value.static ? [
+    # Provider role deletion checks for instance profiles even for ECS.
+    { Effect = "Allow", Action = ["iam:ListInstanceProfilesForRole"], Resource = local.runtime_roles[each.value.name] }
+  ] : []) })
 }

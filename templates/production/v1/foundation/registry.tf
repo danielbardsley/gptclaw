@@ -15,15 +15,22 @@ variable "registry" {
     capacity           = map(number)
     retired            = set(string)
     projects = map(object({
-      repository = string
-      reviewers  = set(number)
+      repository  = string
+      reviewers   = optional(set(number), [])
+      operator_id = optional(number)
+      github_identity = optional(object({
+        owner_id        = number
+        repository_id   = number
+        required_checks = optional(set(string), [])
+      }))
       environments = map(object({
-        domain            = string
-        static            = optional(bool, false)
-        secret_generation = optional(number, 0)
-        database_profile  = optional(string, "pilot")
-        cidr              = string
-        budget_usd        = number
+        domain                 = string
+        static                 = optional(bool, false)
+        secret_generation      = optional(number, 0)
+        database_profile       = optional(string, "pilot")
+        regional_task_metadata = optional(bool, false)
+        cidr                   = string
+        budget_usd             = number
         # Include blue/green overlap and failover capacity.
         peak = map(number)
       }))
@@ -48,7 +55,10 @@ variable "registry" {
         can(regex("^[a-z][a-z0-9]{2,11}$", id)) &&
         !contains(var.registry.retired, id) &&
         can(regex("^[A-Za-z0-9][A-Za-z0-9_.-]+$", p.repository)) &&
-        length(p.reviewers) > 0 && length(p.reviewers) <= 6 &&
+        (p.github_identity == null ? true : (
+          alltrue([for n in [p.github_identity.owner_id, p.github_identity.repository_id] : n > 0 && floor(n) == n]) &&
+          alltrue([for check in p.github_identity.required_checks : length(trimspace(check)) > 0])
+        )) &&
         length(p.environments) > 0 &&
         alltrue([for env, v in p.environments :
           contains(["staging", "production"], env) &&
@@ -56,13 +66,24 @@ variable "registry" {
           try(cidrsubnet(v.cidr, 0, 0) == v.cidr && can(regex("^10[.][0-9]+[.]0[.]0/16$", v.cidr)), false) &&
           v.budget_usd > 0 &&
           (v.database_profile == "pilot" || (v.database_profile == "application" && v.secret_generation > 0)) &&
-          v.secret_generation >= 0 && v.secret_generation == floor(v.secret_generation) && (!v.static || v.secret_generation == 0) &&
+          v.secret_generation >= 0 && v.secret_generation == floor(v.secret_generation) && (!v.static || (v.secret_generation == 0 && !v.regional_task_metadata)) &&
           alltrue([for n in values(v.peak) : n >= 0 && n == floor(n)]) &&
           toset(keys(v.peak)) == toset(keys(var.registry.capacity))
         ])
       )
     ])
-    error_message = "Invalid project, repository, reviewers, environment, network, quota or database profile. Use application only for an enrolled database."
+    error_message = "Invalid project, repository, environment, network, quota or database profile. Use application only for an enrolled database."
+  }
+  validation {
+    condition = alltrue([for p in values(var.registry.projects) :
+      p.operator_id == null ? length(p.reviewers) > 0 && length(p.reviewers) <= 6 : (
+        length(p.reviewers) == 0 &&
+        p.operator_id > 0 && floor(p.operator_id) == p.operator_id &&
+        try(p.operator_id == p.github_identity.owner_id && length(p.github_identity.required_checks) == 0, false) &&
+        alltrue([for env in values(p.environments) : !env.static])
+      )
+    ])
+    error_message = "Choose one to six reviewers or a sole operator whose numeric ID matches the pinned GitHub owner. The sole operator profile excludes static sites and required_checks."
   }
 }
 

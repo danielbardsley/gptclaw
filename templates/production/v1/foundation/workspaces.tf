@@ -74,8 +74,12 @@ output "registrations" {
 
 locals {
   gates = merge(
-    { for k, v in local.phases : k => { repository = v.repository, project = v.project, gate = "${v.environment}-${v.phase}" } },
-    { for id, p in var.registry.projects : "${id}-build" => { repository = p.repository, project = id, gate = "build" } }
+    { for k, v in local.phases : k => {
+      repository = v.repository, project = v.project, gate = "${v.environment}-${v.phase}"
+    } if var.registry.projects[v.project].operator_id == null },
+    { for id, p in var.registry.projects : "${id}-build" => {
+      repository = p.repository, project = id, gate = "build"
+    } if p.operator_id == null }
   )
 }
 resource "github_repository_environment" "gate" {
@@ -99,19 +103,45 @@ resource "github_repository_environment_deployment_policy" "main" {
   branch_pattern = "main"
 }
 locals {
+  build_values = { for project in keys(var.registry.projects) : project => {
+    BUILD_ROLE = aws_iam_role.build[project].arn
+    REGISTRY   = aws_ecr_repository.build[project].repository_url
+    AWS_REGION = var.registry.region
+  } }
+  deployment_values = { for name in keys(local.entries) : name => {
+    HCP_ORG          = var.registry.organization
+    HCP_WORKSPACE    = name
+    HCP_WORKSPACE_ID = tfe_workspace.app[name].id
+    REGISTRATION_SHA = sha256(jsonencode(local.registration[name]))
+  } }
   gh_config = merge({}, [for k, gate in local.gates : {
-    for key, value in(gate.gate == "build" ? {
-      BUILD_ROLE = aws_iam_role.build[gate.project].arn
-      REGISTRY   = aws_ecr_repository.build[gate.project].repository_url
-      AWS_REGION = var.registry.region
-      } : {
-      HCP_ORG          = var.registry.organization
-      HCP_WORKSPACE    = local.phases[k].name
-      HCP_WORKSPACE_ID = tfe_workspace.app[local.phases[k].name].id
-      REGISTRATION_SHA = sha256(jsonencode(local.registration[local.phases[k].name]))
-    }) : "${k}-${key}" => { gate = k, key = key, value = value }
+    for key, value in(gate.gate == "build" ? local.build_values[gate.project] : local.deployment_values[local.phases[k].name]) :
+    "${k}-${key}" => { gate = k, key = key, value = value }
+  }]...)
+  # Repository variables share a namespace across all environments and phases.
+  operator_values = { for project, p in local.sole_projects : project => merge(
+    local.build_values[project],
+    {
+      PROJECT_OWNER_ID      = tostring(p.github_identity.owner_id)
+      RELEASE_OPERATOR_ID   = tostring(p.operator_id)
+      RELEASE_REPOSITORY_ID = tostring(p.github_identity.repository_id)
+    },
+    [for env in keys(p.environments) : {
+      for key, value in local.deployment_values["${project}-${env}"] : "${upper(env)}_${key}" => value
+    }]...
+  ) }
+  operator_config = merge({}, [for project, config in local.operator_values : {
+    for key, value in config : "${project}-${key}" => { project = project, key = key, value = value }
   }]...)
 }
+
+resource "github_actions_variable" "operator" {
+  for_each      = local.operator_config
+  repository    = data.github_repository.project[each.value.project].name
+  variable_name = each.value.key
+  value         = each.value.value
+}
+
 resource "github_actions_environment_variable" "contract" {
   for_each      = local.gh_config
   repository    = local.gates[each.value.gate].repository
