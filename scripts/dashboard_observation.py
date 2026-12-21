@@ -155,6 +155,9 @@ def database(root, contract, *, now):
             'reason':None,**timing(obj or {},active,now)}
 
 
+MAX_CATALOGUE_BYTES = 64 * 1024 * 1024
+
+
 class CatalogueCache:
     """Reuse trusted semantic validation only while every input byte still matches.
 
@@ -168,20 +171,28 @@ class CatalogueCache:
         watched = (Path('config/templates'), Path('config/toolchains'))
         before = {p: tuple(sorted(os.listdir(self.root/p))) for p in watched}
         original = deps.read_bytes
+        # Immutable releases often share identical assets. Keep one bytes object
+        # per distinct payload but revalidate every path independently on reads.
+        payloads = {}
+        retained = 0
         def read(path, limit=2*1024*1024):
+            nonlocal retained
             raw = original(path, limit)
             relative = Path(path).relative_to(self.root)
             app.need('..' not in relative.parts and relative.parts[0] in {'config','schemas','templates'}, 'path')
             app.need(relative not in self.inputs or self.inputs[relative] == raw, 'conflict')
-            app.need(len(self.inputs) < 4096, 'conflict')
-            self.inputs[relative] = raw
-            return raw
+            app.need(relative in self.inputs or len(self.inputs) < 4096, 'conflict')
+            if raw not in payloads:
+                retained += len(raw)
+                app.need(retained <= MAX_CATALOGUE_BYTES, 'conflict')
+                payloads[raw] = raw
+            self.inputs[relative] = payloads[raw]
+            return self.inputs[relative]
         deps.read_bytes = read
         try:
             self.value = loader()
         finally:
             deps.read_bytes = original
-        app.need(sum(map(len, self.inputs.values())) <= 64*1024*1024, 'conflict')
         # Optional versioned registries are selected by directory membership.
         directories = {p.parent for p in self.inputs} | {Path('config/templates'), Path('config/toolchains')}
         self.members = {p: tuple(sorted(os.listdir(self.root/p))) for p in directories}

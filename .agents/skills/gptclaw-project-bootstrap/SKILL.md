@@ -74,3 +74,8 @@ bundle with `.agents/materialize-skills.py`; later explicit selection needs no
 original checkout. Read the generated `docs/engineering/skills.md` for preview/
 apply, provenance and collision handling. Copies remain normally discoverable.
 No helper may overwrite adapted or unknown skills or install runtime tooling.
+
+Only on explicit selection, add `--capability production` for the readiness
+skill, six operator runbooks and release-promotion package. This selection
+also works later via the copied materializer. It neither installs a production
+workflow nor authorizes provisioning, exposure, sending or release.

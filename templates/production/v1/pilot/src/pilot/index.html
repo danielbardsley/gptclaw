@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Request receipts</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+<main>
+<h1>Request receipts</h1>
+<p>Use test accounts and synthetic requests only.</p>
+<form id="login">
+  <p><label>Account <input id="account" autocomplete="username" required maxlength="32"></label></p>
+  <p><label>Access token <input id="token" type="password" autocomplete="current-password" required maxlength="128"></label></p>
+  <button>Sign in</button>
+</form>
+<form id="submit" hidden>
+  <label>Request <input id="subject" maxlength="160" required></label>
+  <button>Save request</button>
+</form>
+<section id="saved" hidden>
+  <h2>Saved request</h2>
+  <p id="record"></p>
+  <p><a href="/">Another request</a></p>
+</section>
+<p role="status" id="message"></p>
+<button id="logout" hidden>Sign out</button>
+</main>
+</html>

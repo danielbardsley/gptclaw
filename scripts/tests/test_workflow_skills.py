@@ -12,6 +12,11 @@ PACKAGES = {
     'gptclaw-journey-verification': {'assets/journey.md'},
     'gptclaw-context-validation': {'references/review-checklist.md', 'assets/context-report.md'},
     'gptclaw-session-handover': {'assets/handover.md'},
+    'gptclaw-production-readiness': {
+        'runbooks/assess-production-readiness.md', 'runbooks/manage-production-projects.md',
+        'runbooks/rehearse-production-launch.md', 'runbooks/launch-production.md',
+        'runbooks/promote-production-release.md', 'runbooks/recover-production.md',
+    },
     'gptclaw-release-promotion': {'references/release-contract.md', 'assets/release-record.md'},
     'gptclaw-runtime-operation': {'references/operations.md', 'assets/operation-report.md'},
 }
@@ -74,6 +79,14 @@ class WorkflowSkillTests(unittest.TestCase):
         for name, resources in PACKAGES.items():
             with self.subTest(name=name):
                 validate(ROOT / '.agents/skills' / name, resources)
+
+    def test_production_runbook_entry_points_resolve_to_portable_sources(self):
+        name = 'gptclaw-production-readiness'
+        for resource in PACKAGES[name]:
+            with self.subTest(resource=resource):
+                entry = ROOT / resource
+                self.assertIn(f'](../.agents/skills/{name}/{resource})', entry.read_text())
+                self.assertTrue((ROOT / '.agents/skills' / name / resource).is_file())
 
     def test_missing_resource(self):
         (self.package / 'assets/operation-report.md').unlink()

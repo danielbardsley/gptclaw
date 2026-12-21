@@ -115,7 +115,7 @@ class DependencyTests(unittest.TestCase):
         policy = deps.context(self.root)['policy']
         workspace = {'packages': ['.'], 'minimumReleaseAge': 1440,
                      'minimumReleaseAgeExclude': ['node-forge@1.4.1'],
-                     'overrides': dict(deps.MOBILE_SECURITY_OVERRIDES)}
+                     'overrides': dict(deps.LEGACY_MOBILE_OVERRIDES)}
         deps.validate_workspace(workspace, policy, mobile=True)
         with self.assertRaises(app.AppError): deps.validate_workspace(workspace, policy)
         for key, value in [('node-forge', '*'), ('zod@3.25.76', 'https://example.invalid/zod.tgz'), ('extra', '1.0.0')]:
@@ -123,6 +123,38 @@ class DependencyTests(unittest.TestCase):
             with self.assertRaises(app.AppError): deps.validate_workspace(changed, policy, mobile=True)
         with self.assertRaises(app.AppError):
             deps.validate_workspace({**workspace, 'minimumReleaseAgeExclude': ['node-forge@*']}, policy, mobile=True)
+
+    def test_mobile_patch_requires_exact_workspace_lock_and_file(self):
+        root = Path(app.create('patched-app', template='expo-react-native', template_version='1.2.1')['root'])
+        context = deps.context(root)
+        policy = context['policy']
+        patch_name = deps.MOBILE_PATCH_FILE
+        self.assertEqual(context['hashes'][patch_name], deps.MOBILE_PATCH_SHA256)
+        workspace = deps.yaml_documents(context['files']['pnpm-workspace.yaml'])[0]
+        self.assertNotIn('minimumReleaseAgeExclude', workspace)
+        with self.assertRaises(app.AppError):
+            deps.validate_workspace(workspace, policy)
+        for change in [
+            {'overrides': {**workspace['overrides'], 'node-forge': '*'}},
+            {'patchedDependencies': {}},
+            {'patchedDependencies': {deps.MOBILE_PATCH_PACKAGE: '../other.patch'}},
+            {'minimumReleaseAgeExclude': ['node-forge@1.4.1']},
+        ]:
+            with self.subTest(change=change), self.assertRaises(app.AppError):
+                deps.validate_workspace({**workspace, **change}, policy, mobile=True)
+        docs = deps.yaml_documents(context['files']['pnpm-lock.yaml'], 2)
+        for change in [
+            {'patchedDependencies': {deps.MOBILE_PATCH_PACKAGE: '0'*64}},
+            {'overrides': deps.LEGACY_MOBILE_OVERRIDES},
+            {'snapshots': {}},
+        ]:
+            with self.subTest(change=change), self.assertRaises(app.AppError):
+                deps.validate_lock([docs[0], {**docs[1], **change}], context['manifest'], policy, mobile=True)
+        (root/patch_name).write_text('different patch')
+        with self.assertRaises(app.AppError): deps.context(root)
+        (root/patch_name).unlink()
+        with self.assertRaises(app.AppError): deps.context(root)
+        self.assertFalse(self.calls)
 
     def test_lock_integrity_exotic_resolution_and_extra_importer_rejected(self):
         context = deps.context(self.root); docs = deps.yaml_documents(context['files']['pnpm-lock.yaml'], 2)

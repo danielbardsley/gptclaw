@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "project": "bravo",
+  "environment": "staging",
+  "account_id": "000000000000",
+  "workspace": "bravo-staging",
+  "region": "us-east-1",
+  "operator": "project owner",
+  "audience": "approved synthetic testers",
+  "journey": "Read a brochure",
+  "clients": [
+    "browser"
+  ],
+  "routes": [
+    "https://www.bravo-test.example.com/"
+  ],
+  "access": "Anonymous read-only",
+  "data": "public assets",
+  "retention": "Review at 7 days and retire scoped fixtures",
+  "capacity": "CDN only",
+  "availability": "99.5% monthly",
+  "alerts": "project on-call",
+  "cost_usd": 20,
+  "budget_usd": 500,
+  "rto_minutes": 60,
+  "rpo_minutes": 15,
+  "dependencies": {
+    "routing": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "CloudFront and private S3"
+    },
+    "identity": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No identity for public static content"
+    },
+    "database": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No database for public static content"
+    },
+    "email": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No email for public static content"
+    },
+    "jobs": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No jobs for public static content"
+    },
+    "files": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No files for public static content"
+    },
+    "secrets": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No secrets for public static content"
+    },
+    "integrations": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No integrations for public static content"
+    }
+  },
+  "services": [
+    "static"
+  ],
+  "reviews": {},
+  "assets": {
+    "aws_acm_certificate.site": {
+      "keys": [
+        "us-east-1"
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_acm_certificate_validation.site": {
+      "keys": [
+        "us-east-1"
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.challenge": {
+      "keys": [
+        null
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_wafv2_ip_set.tester": {
+      "keys": [
+        null
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_wafv2_web_acl.site": {
+      "keys": [
+        null
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_cloudfront_distribution.site": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_cloudwatch_metric_alarm.service": {
+      "keys": [
+        "certificate-us-east-1",
+        "edge_errors"
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.public": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_s3_bucket.site": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_s3_bucket_policy.site": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_s3_bucket_public_access_block.site": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_s3_bucket_versioning.site": {
+      "keys": [
+        0
+      ],
+      "owner": "bravo-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_s3_object.site": {
+      "keys": [
+        "index.html"
+      ],
+      "owner": "bravo-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    }
+  },
+  "thresholds": {
+    "latency_ms": 2000,
+    "errors_pct": 1,
+    "capacity_pct": 85,
+    "mail_failures": 1,
+    "window_minutes": 15
+  }
+}

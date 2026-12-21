@@ -1,0 +1,133 @@
+# One account foundation for independent projects
+
+Use one protected management repository and HCP workspace per approved
+account foundation. Manage the whole registry in that workspace. Adding
+a project changes the registry once and creates a new set of independent
+product targets. Existing products keep their own state and release schedules.
+
+## Prerequisites
+
+Require an existing authorized management path with evidence of Terraform
+creation from GitHub Actions. Verify the account, parent hosted zone, HCP
+organization, protected repository and GitHub owner. Confirm the trust
+anchor can manage the selected scoped resources without modifying its own
+identity. The development host pipeline cannot bootstrap this root.
+
+Install the [kit](../README.md) using the management profile. Require protected
+main and separate `foundation-plan` and `foundation-apply` environments.
+Bind `HCP_ORG`, `HCP_WORKSPACE`, `HCP_WORKSPACE_ID`, `FOUNDATION_ACCOUNT`,
+`FOUNDATION_REGION` and the phase-specific protected `HCP_TOKEN` through
+that existing Terraform management path. Use API-driven remote execution
+with working directory `foundation`, Terraform 1.16.5 and auto-apply off.
+Supply provider credentials from the approved management workspace with
+separate planning and applying rights. Check the providers in
+[versions.tf](versions.tf). Stop on missing provenance, unsupported environment
+protection, incompatible remote execution or unavailable credential issuance.
+
+## Require plan policy before apply
+
+Use an HCP organization with [OPA policy enforcement](https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/define-policies/opa).
+The external management path must install [launch.rego](launch.rego) with
+query `data.gptclaw.deny` in a mandatory, non-overridable policy and set both
+named `gptclaw-foundation-v1` scoped to the foundation workspace. The
+[foundation configuration](policy.tf) installs the same policy under
+`gptclaw-launch-v1` exclusively for enrolled product workspaces. Check the
+selected OPA runtime supports Rego v1 and qualify policy updates in isolation.
+Protect the management policy independently of the resources it governs.
+
+The workflow supplies `launch_review` with the reviewed addresses and scope.
+The policy checks the actual plan in HCP. Before confirmation the apply job
+requires a unique passed mandatory outcome for the exact run from the
+[policy evaluation API](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/policy-evaluations).
+A missing, overridden, failed or ambiguous outcome blocks confirmation.
+Keep the [full plan](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan)
+inside HCP. The apply team needs no workspace administration for that download.
+
+## Review an enrollment
+
+1. In `environments/foundation/config.json` put a single `registry` object
+   shaped like [the two-project fixture](tests/registry.json). Use immutable
+   IDs of 3–12 lowercase letters or digits starting with a letter. Reserve one
+   repository per project, numeric independent reviewer IDs and a distinct
+   child DNS label and canonical `10.x.0.0/16` per environment. Include
+   existing network reservations by covering every overlapping /16. Check
+   existing delegations, TLS names and the derived `notify` sender namespace
+   outside this registry as well. Prove ownership before declaring either
+   OIDC issuer pre-existing. Only one root can create an account issuer.
+2. Supply unallocated capacity after subtracting unrelated workloads, service
+   overhead and safety margins. Define peak reservations in matching units,
+   including simultaneous slots, NAT addresses, standby and restore instances,
+   certificates, regional mail and failure recovery. Include account-wide
+   service limits and costs. The admission checks compare declared reservations
+   with these inputs. Verify actual quotas independently before apply. Confirm
+   the `Workload` cost allocation tag is active, reconcile shared charges and
+   confirm each subscription with its intended recipient. Budgets are alerts.
+3. Set `static = true` for a private S3 site to get a dedicated origin access
+   control. For PostgreSQL set a positive `secret_generation` and bind the
+   matching `database_inputs["<project>-<environment>"]` through the existing
+   protected secret service. See [database credentials](../product/README.md).
+   Leave the generation at zero when omitted. Examples contain no credentials.
+4. In `environments/foundation/release.json` set exactly `version` (1),
+   `workspace`, `request_id`, `config_sha256`, `assets` and `replacements`.
+   Fingerprint the whole config with `python3 -B launch.py fingerprint
+   environments/foundation/config.json`. List all desired managed Terraform
+   addresses including indices in `assets` and every authorized destroy or
+   replacement address in `replacements`. Include unchanged resources.
+   For example, the project entry for alpha includes
+   `tfe_workspace.app["alpha-staging"]` and
+   `aws_iam_role.phase["alpha-staging-plan"]`. Reconcile the inventory with
+   a protected plan. A correction requires a new commit and plan.
+5. Follow the kit's plan, review, apply and observe procedure for target
+   `foundation`. Check the specific neighboring projects before and after.
+   Require no unintended changes to their workspaces, identities, storage,
+   DNS, active digests, health or data markers. Obtain a repeat no-change
+   plan. Release only the new target's entry from `registrations` to that
+   product and verify its protected `REGISTRATION_SHA`.
+
+## Connect the protected credentials
+
+[Workspace enrollment](workspaces.tf) creates distinct HCP plan and apply
+teams, OIDC roles and protected GitHub environments. The first enrollment
+creates the gates without credentials. For each gate, the existing authorized
+issuer must provision a scoped, expiring credential for its own HCP team
+through the reviewed management path. Seal it under that exact environment's
+GitHub public key. Require a separate reviewed foundation run for the
+[secret bindings](bindings.tf). The protected HCP input `sealed_phase_tokens`
+maps each `<project>-<environment>-<phase>` to `key_id` and `ciphertext`.
+Preserve current bindings for all other gates. The encrypted provider field
+keeps cleartext out of Terraform state. Never put even sealed values in the
+committed records or reports. Verify rotation, expiry and revocation.
+
+This kit does not supply the account's initial management trust or a token
+issuer. If the issuer cannot meet the Terraform creation and secret-handling
+contract, leave the gates unbound and block deployment. Prove the phase
+permissions support the required run, archive and plan checks without granting
+broad state access. Verify API denials across projects, HCP workspace data
+boundaries, tagging conditions, service-linked roles and the workload role
+boundary on the actual isolated target. Never add wildcard administration
+to resolve a denial.
+
+## Retire a project
+
+Withdraw traffic, disable delivery and retain data and recovery access before
+any removal. Review the product removal plan first, followed by a separate
+foundation change releasing only authorized reservations and grants. Workspaces,
+zones, registries and trust have deletion guards. Leave retained entries under
+management. Removing a protected resource requires its own reviewed retention
+decision and targeted Terraform change. Reserve released IDs in `retired`.
+Recheck neighbors, active grants, retained assets and ongoing costs.
+
+## Verify declarations
+
+Run these from this directory with the pinned Terraform executable. Tests
+use mocked providers and synthetic registrations. OPA 1.23.3 runs the policy tests.
+
+```sh
+terraform fmt -check -recursive
+terraform init -backend=false -input=false -lockfile=readonly
+terraform validate
+terraform test
+opa fmt --fail --list launch.rego tests/launch_test.rego
+opa check --strict launch.rego tests/launch_test.rego
+opa test launch.rego tests/launch_test.rego
+```

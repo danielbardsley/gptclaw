@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "project": "alpha",
+  "environment": "staging",
+  "account_id": "000000000000",
+  "workspace": "alpha-staging",
+  "request_id": "alpha-fixture-001",
+  "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "plan_sha256": "6640af6caec381529a0b06a5b166db519aa87b68be7becc15dc0df9170e97fe7",
+  "config_sha256": "2ea520ddbe56b8c2a96ac7718970b2bcb22da581c86821f36c1cdf95eb937c7e",
+  "stage": "first",
+  "health": "Observed candidate digest and successful browser journey required",
+  "operation": "idle",
+  "effects": [
+    "infrastructure",
+    "migration"
+  ],
+  "replacements": [],
+  "gates": {
+    "security": true,
+    "privacy": true,
+    "cost": true,
+    "capacity": true,
+    "recovery": true,
+    "alerts": true
+  },
+  "history": {
+    "at": "2026-12-20T16:00:00Z",
+    "artifact": "verified-empty",
+    "traffic": "closed",
+    "mail": "off",
+    "database": "empty"
+  },
+  "recovery": {
+    "owner": "project owner",
+    "procedure": "Withdraw traffic, stop sending, preserve writes and roll forward",
+    "schema": "forward-only",
+    "backup": null,
+    "withdrawal": true
+  },
+  "evidence": {
+    "build": "synthetic-build",
+    "tests": "synthetic-tests",
+    "scan": "synthetic-scan",
+    "attestation": "synthetic-attestation",
+    "rehearsal": null
+  }
+}

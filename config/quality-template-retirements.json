@@ -4,62 +4,158 @@
     {
       "template": "expo-development",
       "version": "1.0.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "expo-development",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-development-notes",
       "version": "1.0.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "expo-development-notes",
+      "version": "1.1.1",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-development-notes",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-notes",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "expo-notes",
+      "version": "1.1.1",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-notes",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-react-native",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "expo-react-native",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "fastapi",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "fastapi",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api. Retain exact generation and integrity coverage."
     },
     {
       "template": "fastapi-postgres",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "fastapi-postgres",
+      "version": "1.1.1",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "fastapi-postgres",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "fastify",
+      "version": "1.1.0",
+      "successor": "1.2.1",
+      "reason": "Resolve cross-spawn advisories. Retain exact generation and integrity coverage."
     },
     {
       "template": "nextjs",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "nextjs",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve cross-spawn advisories. Retain exact generation and integrity coverage."
     },
     {
       "template": "nextjs-static",
       "version": "1.0.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "nextjs-static",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve cross-spawn advisories. Retain exact generation and integrity coverage."
     },
     {
       "template": "notes",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "notes",
+      "version": "1.1.1",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api and cross-spawn advisories. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "notes",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api and cross-spawn advisories. Retain exact generation and integrity coverage."
     },
     {
       "template": "notes-postgres",
       "version": "1.1.0",
-      "successor": "1.2.0",
+      "successor": "1.2.1",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
+    },
+    {
+      "template": "notes-postgres",
+      "version": "1.1.1",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api and cross-spawn advisories. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "notes-postgres",
+      "version": "1.2.0",
+      "successor": "1.2.1",
+      "reason": "Resolve Python audit findings in filelock and opentelemetry-api and cross-spawn advisories. Retain exact generation and integrity coverage."
     }
   ]
 }

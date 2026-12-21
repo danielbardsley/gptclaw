@@ -304,4 +304,12 @@ if ! python3 -B scripts/tests/test_android_start.py; then
   status=1
 fi
 
+if ! python3 -B -m unittest discover -s scripts/tests -p 'test_production_*.py'; then
+  status=1
+fi
+
+if ! python3 -B -m unittest discover -s templates/production/v1/mail; then
+  status=1
+fi
+
 exit "$status"

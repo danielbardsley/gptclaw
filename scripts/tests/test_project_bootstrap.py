@@ -81,7 +81,7 @@ class BootstrapTests(unittest.TestCase):
         self.create()
         record = json.loads((self.dest / b.PROVENANCE).read_text())
         self.assertEqual(record['starter_version'], '1.2.0')
-        self.assertEqual(record['engineering']['version'], '1.2.0')
+        self.assertEqual(record['engineering']['version'], '1.3.0')
         for source, target in b.guidance.RESOURCES.items():
             if target not in record['files']:
                 continue
@@ -101,10 +101,29 @@ class BootstrapTests(unittest.TestCase):
         caps = ['runtime', 'android', 'native-build']
         self.create(capabilities=caps)
         selection = json.loads((self.dest / b.guidance.skills.SELECTION).read_text())
-        self.assertEqual(selection['packages'], sorted(b.guidance.skills.PACKAGES))
+        self.assertEqual(selection['packages'], b.guidance.skills.selected(caps))
+        self.assertNotIn('gptclaw-production-readiness', selection['packages'])
+        self.assertNotIn('gptclaw-release-promotion', selection['packages'])
         before = self.snapshot(self.dest)
         self.assertEqual(self.create(capabilities=caps)['status'], 'already-created')
         self.assertEqual(before, self.snapshot(self.dest))
+
+    def test_production_opt_in_preview_and_pinned_resources(self):
+        caps = ['production']
+        self.create(capabilities=caps, check_only=True)
+        self.assertFalse(self.dest.exists())
+        source = '.agents/skills/gptclaw-production-readiness/runbooks/launch-production.md'
+        original = (self.source / source).read_bytes()
+        (self.source / source).write_text('unreviewed changes')
+        self.create(capabilities=caps)
+        self.assertEqual((self.dest / source).read_bytes(), original)
+        selection = json.loads((self.dest / b.guidance.skills.SELECTION).read_text())
+        self.assertEqual(set(selection['packages']), b.guidance.skills.COMMON | {
+            'gptclaw-production-readiness', 'gptclaw-release-promotion'})
+        self.assertEqual(selection['files'][source], b.digest(original))
+        self.assertEqual(len(list((self.dest / source).parent.glob('*.md'))), 6)
+        self.assertFalse((self.dest / '.github/workflows/launch.yml').exists())
+        self.assertEqual(self.create(capabilities=caps)['status'], 'already-created')
 
     def test_unknown_capabilities_refuse_before_creation(self):
         with self.assertRaises(b.BootstrapError):

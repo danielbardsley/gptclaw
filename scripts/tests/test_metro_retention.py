@@ -77,6 +77,17 @@ class RetentionTests(unittest.TestCase):
             app.save(history/(generation+'.json'), value)
         return value, destination
 
+    def test_exact_patch_is_retained_and_tampering_rejected(self):
+        name = retention.deps.MOBILE_PATCH_FILE
+        released = app.REPO/'templates/apps/releases/expo-react-native/1.2.1'/name
+        (self.root/name).write_bytes(released.read_bytes())
+        self.inventory = spike.source_inventory(self.root)
+        _, view = self.view()
+        self.assertEqual((view/name).read_bytes(), released.read_bytes())
+        (view/name).write_text('changed')
+        with self.assertRaises(app.AppError):
+            retention.fingerprint(view)
+
     def test_usage_separates_generated_copies_from_metadata_without_reading_canonical_source(self):
         _, view = self.view()
         app.save(retention.base('fixture')/'status.json', {'synthetic': True})

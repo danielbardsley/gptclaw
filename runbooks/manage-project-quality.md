@@ -8,13 +8,13 @@ Managed rollout/deployment remains separately authorized.
 
 ## Select and inspect
 
-Select exact `1.2.0` releases for Next.js, FastAPI, notes, notes-postgres,
-fastapi-postgres, nextjs-static and all four Expo families. Fastify remains at
-`1.1.0`. Historical releases keep their bytes and explicit
-selection; adoption by existing applications is a reviewed source change. The source
-catalogue's default is Next.js 1.2.0; installed providers retain their current
-catalogue until a separately authorized rollout. Explicit old release selection
-remains available.
+Select exact `1.2.1` releases for Next.js, FastAPI, notes, notes-postgres,
+fastapi-postgres, nextjs-static, Fastify and all four Expo families. The source
+catalogue defaults to Next.js 1.2.1. Installed providers keep their current
+catalogue until a separately authorized rollout. Existing applications require a
+reviewed source change. Historical releases remain available by exact version.
+Keep the Expo [decoder compatibility patch](../docs/051-template-ci-security-repair/technical-design.md)
+with the workspace and lockfile when copying or building a 1.2.1 mobile project.
 Do not replace `.gptclaw` provenance or persistent data to upgrade an application.
 
 Every new quality release, including the source default, publishes a GitHub
@@ -103,7 +103,7 @@ Android-first; iOS results must be recorded only when actually executed.
 
 ## Adapting a starter to another product
 
-For new projects select exact version `1.2.0` of `fastapi-postgres`, `notes`,
+For new projects select exact version `1.2.1` of `fastapi-postgres`, `notes`,
 `notes-postgres`, `expo-notes` or `expo-development-notes` where available.
 Older explicit versions remain reproducible. Existing checkouts need reviewed
 source changes and keep their creation receipts. Never edit a published release.
@@ -208,18 +208,16 @@ From the prepared GptClaw manifest environment:
 ```bash
 python scripts/quality_templates.py --list
 python scripts/quality_templates.py
-python scripts/quality_templates.py --template nextjs --version 1.2.0 --execute --engine podman
+python scripts/quality_templates.py --template nextjs --version 1.2.1 --execute --engine podman
 ```
 
 All exact releases receive integrity and generation checks. Active quality
 releases receive full container checks. Exact retirements in
 `config/quality-template-retirements.json` require an existing active quality
 successor and a reason; missing, backward or chained retirements fail validation.
-The ten vulnerable predecessors now have patched `1.2.0` successors; Fastify
-remains at `1.1.0`. Existing project adoption remains a separate reviewed change. Superseded releases retain
-historical generation coverage; this is an explicit testing matrix decision, not
-silent deletion or an automatic application migration. Newest unclassified
-releases fail matrix enumeration. The pinned workflow runs metadata checks and
+All eleven families have patched `1.2.1` successors. Existing project adoption
+requires a separate reviewed change. Superseded releases retain historical
+generation coverage. Newest unclassified releases fail matrix enumeration. The pinned workflow runs metadata checks and
 the full quality matrix on relevant changes, weekly and on manual dispatch.
 Physical-device and actual private-ingress trials remain distinct.
 
@@ -230,7 +228,7 @@ Never prune the shared container store. Images are reusable check caches.
 For an explicitly unpublished successor release only:
 
 ```bash
-python scripts/seal-quality-releases.py --version 1.2.0 --baseline origin/main
+python scripts/seal-quality-releases.py --version 1.2.1 --baseline origin/main
 git add config/templates templates/apps/releases scripts
 python scripts/check-template-releases.py --baseline origin/main
 ```

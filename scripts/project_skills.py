@@ -15,11 +15,19 @@ PACKAGES = {
     'gptclaw-runtime-operation': ('SKILL.md', 'references/operations.md', 'assets/operation-report.md'),
     'gptclaw-android-operation': ('SKILL.md', 'references/device.md', 'assets/observation.md'),
     'gptclaw-native-preview': ('SKILL.md', 'references/preview.md', 'assets/preview.md'),
+    'gptclaw-production-readiness': (
+        'SKILL.md', 'runbooks/assess-production-readiness.md',
+        'runbooks/manage-production-projects.md', 'runbooks/rehearse-production-launch.md',
+        'runbooks/launch-production.md', 'runbooks/promote-production-release.md',
+        'runbooks/recover-production.md',
+    ),
+    'gptclaw-release-promotion': ('SKILL.md', 'references/release-contract.md', 'assets/release-record.md'),
 }
 COMMON = {'gptclaw-specification', 'gptclaw-session-handover', 'gptclaw-journey-verification'}
 CAPABILITIES = {'runtime': {'gptclaw-runtime-operation'},
                 'android': {'gptclaw-android-operation'},
-                'native-build': {'gptclaw-native-preview'}}
+                'native-build': {'gptclaw-native-preview'},
+                'production': {'gptclaw-production-readiness', 'gptclaw-release-promotion'}}
 BUNDLE = 'docs/engineering/skills-bundle.json'
 SELECTION = '.agents/skills-selection.json'
 HELPER = '.agents/materialize-skills.py'

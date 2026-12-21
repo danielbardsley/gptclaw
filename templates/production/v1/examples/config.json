@@ -1,0 +1,41 @@
+{
+  "registration": {
+    "project": "alpha",
+    "environment": "staging",
+    "region": "us-east-1",
+    "account_id": "000000000000",
+    "zone_id": "Z0000ALPHA",
+    "zone_name": "alpha-test.example.com",
+    "cidr": "10.1.0.0/16",
+    "boundary_arn": "arn:aws:iam::000000000000:policy/limit-alpha-staging",
+    "alert_topic_arn": "arn:aws:sns:us-east-1:000000000000:alpha-staging-alerts",
+    "registry_url": "000000000000.dkr.ecr.us-east-1.amazonaws.com/build/alpha",
+    "origin_access_control_id": "",
+    "edge_alert_topic_arn": "arn:aws:sns:us-east-1:000000000000:alpha-staging-alerts"
+  },
+  "release": {
+    "ingress": "regional",
+    "host": "app",
+    "traffic": "closed",
+    "slots": {
+      "blue": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "active": "blue",
+    "database": true,
+    "email_enabled": true,
+    "mail": "off"
+  },
+  "database": {
+    "version": "17.5",
+    "multi_az": false,
+    "instance_class": "db.t4g.medium",
+    "storage_gib": 30,
+    "backup_days": 14
+  },
+  "migration": {
+    "slot": "blue",
+    "digest": "27b68c1e82fb5a2478034cbce66be85e6de61141b2538068ff9b2033ebe887a8",
+    "at": "2026-12-20T16:30:00",
+    "prior_schema": 0
+  }
+}

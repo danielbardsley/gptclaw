@@ -120,6 +120,7 @@ def fingerprint(root):
     # JS edits stay reloadable. Lock/native configuration changes require a new binary.
     files = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'app.json', 'eas.json',
              '.gptclaw/project.yaml', '.gptclaw/toolchain.json']
+    files.extend(deps.mobile_patch_files(root))
     values = {p: hashlib.sha256(deps.read_bytes(root / p)).hexdigest() for p in files}
     values['profile'] = digest(mobile.profile(True))
     return digest(values)

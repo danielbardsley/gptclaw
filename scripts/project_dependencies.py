@@ -20,7 +20,12 @@ GROUPS = ('dependencies', 'devDependencies', 'optionalDependencies')
 VERSION_RE = r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?'
 NAME_RE = r'(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*'
 # Reviewed mobile-only security repair, SPEC-051. Never accept arbitrary overrides.
-MOBILE_SECURITY_OVERRIDES = {'node-forge': '1.4.1', 'zod@3.25.76': '4.6.7'}
+LEGACY_MOBILE_OVERRIDES = {'node-forge': '1.4.1', 'zod@3.25.76': '4.6.7'}
+MOBILE_SECURITY_OVERRIDES = {'decode-uri-component@0.2.2': '0.5.1', 'node-forge': '1.4.5', 'zod@3.25.76': '4.6.7'}
+# query-string 7 uses require(). The fixed decoder exposes its function as the ESM default.
+MOBILE_PATCH_PACKAGE = 'query-string@7.1.3'
+MOBILE_PATCH_FILE = 'query-string-7.1.3.patch'
+MOBILE_PATCH_SHA256 = '316f904e0410a4fa5e5b3e1242425bb619c1bbf2c6a600339bf54dcdeab91942'
 GUARD_ENV = {
     'pnpm_config_pm_on_fail': 'error', 'pnpm_config_ignore_scripts': 'true',
     'pnpm_config_runtime': 'false', 'pnpm_config_ignore_pnpmfile': 'true',
@@ -166,15 +171,33 @@ def validate_package(value, p):
         check(isinstance(version, str) and re.fullmatch(r'[0-9A-Za-z.*+^~<>=| -]+', version))
 
 
-def validate_workspace(value, p, mobile=False):
-    check(set(value) <= {'packages', 'minimumReleaseAge', 'minimumReleaseAgeExclude', 'overrides'})
+def validate_mobile_overrides(value, mobile, *, lock=False):
     if 'overrides' in value:
-        check(mobile and value['overrides'] == MOBILE_SECURITY_OVERRIDES)
+        check(mobile and value['overrides'] in (LEGACY_MOBILE_OVERRIDES, MOBILE_SECURITY_OVERRIDES))
+    if value.get('overrides') == MOBILE_SECURITY_OVERRIDES:
+        expected = MOBILE_PATCH_SHA256 if lock else MOBILE_PATCH_FILE
+        check(value.get('patchedDependencies') == {MOBILE_PATCH_PACKAGE: expected})
+    else:
+        check('patchedDependencies' not in value)
+
+
+def mobile_patch_files(root):
+    # This is the sole optional dependency input. Never derive a local path from a project.
+    path = Path(root) / MOBILE_PATCH_FILE
+    if not path.exists() and not path.is_symlink():
+        return ()
+    check(hashlib.sha256(read_bytes(path, 4096)).hexdigest() == MOBILE_PATCH_SHA256)
+    return (MOBILE_PATCH_FILE,)
+
+
+def validate_workspace(value, p, mobile=False):
+    check(set(value) <= {'packages', 'minimumReleaseAge', 'minimumReleaseAgeExclude', 'overrides', 'patchedDependencies'})
+    validate_mobile_overrides(value, mobile)
     check(value.get('packages', ['.']) == ['.'])
     age = value.get('minimumReleaseAge', 1440)
     check(type(age) is int and 1440 <= age <= 525600)
     exclusions = value.get('minimumReleaseAgeExclude', [])
-    allowed = p['release_age_exclusions'] + (['node-forge@1.4.1'] if mobile else [])
+    allowed = p['release_age_exclusions'] + (['node-forge@1.4.1'] if value.get('overrides') == LEGACY_MOBILE_OVERRIDES else [])
     check(isinstance(exclusions, list) and all(isinstance(x, str) and x in allowed for x in exclusions))
     check(len(exclusions) == len(set(exclusions)))
 
@@ -185,9 +208,8 @@ def validate_lock(documents, manifest, p, coherent=True, mobile=False):
     manager_count = 0
     for document in documents:
         check(document.get('lockfileVersion') == '9.0')
-        check(set(document) <= {'lockfileVersion', 'settings', 'importers', 'packages', 'snapshots', 'overrides'})
-        if 'overrides' in document:
-            check(mobile and document['overrides'] == MOBILE_SECURITY_OVERRIDES)
+        check(set(document) <= {'lockfileVersion', 'settings', 'importers', 'packages', 'snapshots', 'overrides', 'patchedDependencies'})
+        validate_mobile_overrides(document, mobile, lock=True)
         importers = document.get('importers'); check(isinstance(importers, dict) and set(importers) == {'.'})
         importer = importers['.']; check(isinstance(importer, dict))
         if 'packageManagerDependencies' in importer or 'configDependencies' in importer:
@@ -212,6 +234,9 @@ def validate_lock(documents, manifest, p, coherent=True, mobile=False):
                 url = urllib.parse.urlsplit(resolution['tarball'])
                 check(url.scheme == 'https' and url.netloc == 'registry.npmjs.org' and not url.query and not url.fragment)
         snapshots = document.get('snapshots', {}); check(isinstance(snapshots, dict))
+        if 'patchedDependencies' in document:
+            patched = MOBILE_PATCH_PACKAGE+'(patch_hash='+MOBILE_PATCH_SHA256+')'
+            check({key for key in snapshots if key.split('(', 1)[0] == MOBILE_PATCH_PACKAGE} == {patched})
         for key, value in snapshots.items():
             name, version = package_key(key); check(name+'@'+version in packages and isinstance(value, dict))
             for group in ('dependencies', 'optionalDependencies'):
@@ -250,11 +275,16 @@ def context(root, coherent=True):
     manifest = json_data(blobs['package.json']); validate_package(manifest, p)
     mobile_project = manifest.get('gptclawMobile') in {'expo-v1','expo-dev-v1'}
     workspace = yaml_documents(blobs['pnpm-workspace.yaml'])[0]; validate_workspace(workspace, p, mobile_project)
-    if manifest.get('gptclawMobile') in {'expo-v1','expo-dev-v1'}:
+    if mobile_project:
         import project_mobile as mobile
         mobile.validate_package(manifest)
-    validate_lock(yaml_documents(blobs['pnpm-lock.yaml'], 2), manifest, p, coherent, mobile=manifest.get('gptclawMobile') in {'expo-v1','expo-dev-v1'})
-    for document in yaml_documents(blobs['pnpm-lock.yaml'], 2):
+        if 'patchedDependencies' in workspace:
+            data = read_bytes(root/MOBILE_PATCH_FILE, 4096)
+            check(hashlib.sha256(data).hexdigest() == MOBILE_PATCH_SHA256)
+            blobs[MOBILE_PATCH_FILE] = data
+    documents = yaml_documents(blobs['pnpm-lock.yaml'], 2)
+    validate_lock(documents, manifest, p, coherent, mobile=mobile_project)
+    for document in documents:
         manager = 'packageManagerDependencies' in document['importers']['.']
         check(document.get('overrides', {}) == ({} if manager else workspace.get('overrides', {})))
     return {'policy': p, 'policy_hash': digest, 'files': blobs, 'manifest': manifest,
@@ -289,8 +319,14 @@ def load_journal(slug, root, operation_id=None):
     check(value.get('phase') in PHASES and value.get('action') in {'install', 'add', 'update', 'remove'})
     for field in ('before', 'after'):
         hashes = value.get(field, {})
-        check(isinstance(hashes, dict) and (set(hashes) == set(__import__('project_python').files_for(root)) if hashes else field == 'after'))
+        expected = set(__import__('project_python').files_for(root))
+        check(isinstance(hashes, dict))
+        if value['schema_version'] == 1 and MOBILE_PATCH_FILE in hashes:
+            check(hashes[MOBILE_PATCH_FILE] == MOBILE_PATCH_SHA256)
+            expected.add(MOBILE_PATCH_FILE)
+        check(set(hashes) == expected if hashes else field == 'after')
         check(all(isinstance(v, str) and re.fullmatch(r'[0-9a-f]{64}', v) for v in hashes.values()))
+    check(not value['after'] or set(value['before']) == set(value['after']))
     check(isinstance(value.get('policy_hash'),str) and re.fullmatch(r'[0-9a-f]{64}', value['policy_hash']) is not None)
     check(isinstance(value.get('image'),str) and re.fullmatch(r'sha256:[0-9a-f]{64}', value['image']) is not None)
     check(isinstance(value.get('changed_files'), list) and set(value['changed_files']) <= set(__import__('project_python').files_for(root)))

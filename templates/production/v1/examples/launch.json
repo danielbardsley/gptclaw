@@ -1,0 +1,563 @@
+{
+  "version": 1,
+  "project": "alpha",
+  "environment": "staging",
+  "account_id": "000000000000",
+  "workspace": "alpha-staging",
+  "region": "us-east-1",
+  "operator": "project owner",
+  "audience": "approved synthetic testers",
+  "journey": "Sign in, submit and reopen a saved request via a receipt",
+  "clients": [
+    "browser"
+  ],
+  "routes": [
+    "https://app.alpha-test.example.com/",
+    "https://app.alpha-test.example.com/api/v1/requests"
+  ],
+  "access": "Per-user access, controlled test identities",
+  "data": "synthetic requests",
+  "retention": "Review at 7 days and retire scoped fixtures",
+  "capacity": "Two tasks, four maximum",
+  "availability": "99.5% monthly",
+  "alerts": "project on-call",
+  "cost_usd": 300,
+  "budget_usd": 500,
+  "rto_minutes": 60,
+  "rpo_minutes": 15,
+  "dependencies": {
+    "routing": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "Regional HTTPS ALB"
+    },
+    "identity": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "Per-user high-entropy credentials"
+    },
+    "database": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "Private PostgreSQL"
+    },
+    "email": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "Restricted transactional SES"
+    },
+    "jobs": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "One-shot migration and controlled feedback"
+    },
+    "files": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No uploads"
+    },
+    "secrets": {
+      "decision": "replace",
+      "owner": "project owner",
+      "detail": "Secrets Manager"
+    },
+    "integrations": {
+      "decision": "omit",
+      "owner": "project owner",
+      "detail": "No other external services"
+    }
+  },
+  "services": [
+    "api",
+    "web",
+    "postgres",
+    "email"
+  ],
+  "reviews": {
+    "src/pilot/__main__.py:private-url": {
+      "owner": "project owner",
+      "reason": "Loopback binding for development only",
+      "sha256": "7cbf6174f0abb3bccfe0a0367d81b995e552bcee444f69bc8ec2f39d2cc4410f"
+    },
+    "src/pilot/api.py:demo": {
+      "owner": "project owner",
+      "reason": "Documentation states debug routes are disabled",
+      "sha256": "9ae08bf0a04bb3e3b59592656472532738e7c64a646c948edc38e1e24cf3212a"
+    },
+    "src/pilot/config.py:private-url": {
+      "owner": "project owner",
+      "reason": "Loopback accepted only by the development guard",
+      "sha256": "b8e8a61241eb3db385811eaf90a800b95b8c2e942dcc024d4ea02ac575b39ee7"
+    }
+  },
+  "assets": {
+    "aws_acm_certificate.site": {
+      "keys": [
+        "us-east-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_acm_certificate_validation.site": {
+      "keys": [
+        "us-east-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.challenge": {
+      "keys": [
+        null
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_wafv2_ip_set.tester": {
+      "keys": [
+        null
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_wafv2_web_acl.site": {
+      "keys": [
+        null
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_cloudwatch_log_group.tasks": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_cloudwatch_metric_alarm.service": {
+      "keys": [
+        "certificate-us-east-1",
+        "connections-primary",
+        "errors",
+        "feedback",
+        "latency",
+        "storage-primary"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_db_instance.database": {
+      "keys": [
+        "primary"
+      ],
+      "owner": "alpha-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_db_parameter_group.postgres": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_db_subnet_group.private": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_ecs_cluster.product": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_ecs_task_definition.app": {
+      "keys": [
+        "blue"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_ecs_task_definition.migration": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_eip.egress": {
+      "keys": [
+        "0",
+        "1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_iam_role.product": {
+      "keys": [
+        "blue",
+        "execution",
+        "migration-execution",
+        "scheduler"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_iam_role_policy.execution": {
+      "keys": [
+        "execution",
+        "migration-execution"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_iam_role_policy.schedule": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_internet_gateway.public": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_lb.app": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_lb_listener.https": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_lb_listener_rule.probe": {
+      "keys": [
+        "blue"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_lb_target_group.app": {
+      "keys": [
+        "blue"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_nat_gateway.egress": {
+      "keys": [
+        "0",
+        "1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route.default": {
+      "keys": [
+        "public-0",
+        "public-1",
+        "tasks-0",
+        "tasks-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.dkim": {
+      "keys": [
+        0,
+        1,
+        2
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.dmarc": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.envelope": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route53_record.spf": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route_table.tier": {
+      "keys": [
+        "database-0",
+        "database-1",
+        "public-0",
+        "public-1",
+        "tasks-0",
+        "tasks-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_route_table_association.tier": {
+      "keys": [
+        "database-0",
+        "database-1",
+        "public-0",
+        "public-1",
+        "tasks-0",
+        "tasks-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_scheduler_schedule.migration": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_scheduler_schedule_group.migration": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_secretsmanager_secret.application": {
+      "keys": [
+        "migrator",
+        "runtime",
+        "users"
+      ],
+      "owner": "alpha-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_secretsmanager_secret_version.application": {
+      "keys": [
+        "migrator",
+        "runtime",
+        "users"
+      ],
+      "owner": "alpha-staging",
+      "protection": "retain",
+      "retirement": "data review"
+    },
+    "aws_security_group.tier": {
+      "keys": [
+        "database",
+        "entry",
+        "tasks"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sesv2_email_identity.sender": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sesv2_email_identity_mail_from_attributes.sender": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sesv2_configuration_set.mail": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sesv2_configuration_set_event_destination.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sns_topic.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sns_topic_policy.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sns_topic_subscription.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sqs_queue.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_sqs_queue_policy.feedback": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_subnet.tier": {
+      "keys": [
+        "database-0",
+        "database-1",
+        "public-0",
+        "public-1",
+        "tasks-0",
+        "tasks-1"
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc.product": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_egress_rule.application": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_egress_rule.postgres": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_egress_rule.service_apis": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_ingress_rule.application": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_ingress_rule.https": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_vpc_security_group_ingress_rule.postgres": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    },
+    "aws_wafv2_web_acl_association.regional": {
+      "keys": [
+        0
+      ],
+      "owner": "alpha-staging",
+      "protection": "scoped",
+      "retirement": "withdraw first"
+    }
+  },
+  "thresholds": {
+    "latency_ms": 2000,
+    "errors_pct": 1,
+    "capacity_pct": 85,
+    "mail_failures": 1,
+    "window_minutes": 15
+  }
+}

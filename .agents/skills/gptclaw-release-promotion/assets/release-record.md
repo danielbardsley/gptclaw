@@ -1,17 +1,31 @@
-# Release record
+# Product release record v1
 
-- Observed at / repository / reviewed contract revision:
-- Mode and requested scope:
-- Candidate: source revision, proposed/actual version, immutable artifact, provenance.
-- Evidence: actual build/tests, release notes; unknowns and supplied reports labeled.
-- Target: environment, pipeline identity, current/prior deployed artifact.
-- Authorization: exact artifact/target/operation, source and any outstanding protected gates.
-- Readiness: health criteria, data compatibility, backups, recovery procedure and owner.
-- Action: actual dispatch and run ID, or none; observations/deadline and sanitized links.
-- Acceptance: deployed identity, health/data checks and outcome, separately from pipeline status.
-- Recovery: authorized scope or proposal; actual run and verified result, if performed.
-- Next action and owner: unresolved facts, outstanding run ID and required rechecks.
+Use this as a sanitized handover alongside the product's validated release
+inputs. Omit inapplicable items with a reason. Label missing evidence unknown.
 
-Keep preparation, authorization, submission, waiting, failure, deployed-unverified,
-acceptance, recovery-needed and recovery verification distinct. Use only relevant
-fields; never present a proposed step as an executed result.
+- **Scope** — observation time and timezone, owner, operation, requested
+  effects, product, repository, source, contract and launch-plan revisions.
+- **Candidate** — version, immutable digests, provenance, tests, scans,
+  release notes and rehearsal evidence for these bytes.
+- **Target** — account, region, environment, workspace, workflow, configuration
+  revision and digest, migration fingerprint, schema and observed data state.
+- **Baseline** — prior immutable artifacts or fresh evidence of empty history,
+  closed routes, disabled mail, checked data and rehearsed withdrawal.
+- **Readiness** — traffic, workers and sending modes, cutover steps, health
+  limits, observation duration, backup and restore evidence, compatibility,
+  recovery procedure, allowable loss and irreversible-step owner.
+- **Authorization** — exact target, artifact, operation, configuration and
+  approved HCP run. Separate public traffic, mail, recovery and outstanding
+  protected gates. Name the source and any expiry.
+- **Operations** — one entry per plan, apply, observation or recovery. Record
+  request, GitHub and HCP IDs, start time, deadline, status, sanitized links,
+  lost receipt lookup and any pending work. Say when no action was taken.
+- **Verification** — observed identity, user journey, denial checks, data,
+  mail and alert results. Separate pipeline outcome, deployment verification,
+  actual recovery and owner acceptance.
+- **Handover** — first blocker, remaining decisions, next observation, owner,
+  outstanding IDs and required freshness or authorization rechecks.
+
+Exclude personal data, links carrying tokens, message bodies, raw logs,
+credentials, plans and state. Proposals and supplied reports are separate
+from actual actions.

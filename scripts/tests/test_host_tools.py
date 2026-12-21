@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline host-tool tests: all installers, network and systemd calls are fake."""
 import copy
-import datetime as dt
+import hashlib
 import importlib.util
 import json
 import os
@@ -19,7 +19,16 @@ spec = importlib.util.spec_from_file_location('host_tools', HELPER)
 ht = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ht)
 BASE = ht.load(ROOT / 'infra/dev-host/host-tools.json')
-TODAY = dt.date(2026, 12, 11)
+PINS = {'aws-cli': '2.37.11', 'tailscale': '1.104.6', 'cloudwatch': '1.300073.2b1889-1', 'codex': '0.177.3'}
+ARTIFACT = b'synthetic artifact'
+SSM_DEB = 'amazon-ssm-agent.service'
+SSM_SNAP = 'snap.amazon-ssm-agent.amazon-ssm-agent.service'
+SSM_PROBE = ['/snap/amazon-ssm-agent/current/amazon-ssm-agent', '-version']
+FORGE = ['sudo', '-u', 'forge', '-H']
+
+
+def component(profile, adapter):
+    return next(c for c in profile['components'] if c['adapter'] == adapter)
 
 
 def candidate(version='1.0', host='archive.ubuntu.com'):
@@ -32,30 +41,41 @@ class Fake:
         self.present = True
         self.fail = None
         self.version = '1.0'
+        self.versions = PINS.copy()
+        self.paths = set()
+        self.units = {SSM_DEB: 'not-found', SSM_SNAP: 'loaded'}
+        self.snap = ('Name              Version     Rev    Tracking       Publisher             Notes\n'
+                     'amazon-ssm-agent  3.3.4793.0  13349  latest/stable  aws-snap-publisher**  classic')
+        self.artifact = ARTIFACT
 
     def __call__(self, args, optional=False, umask=-1):
         self.calls.append(args)
         if self.fail and self.fail in args:
             raise ht.ProfileError('synthetic command failure')
         if args[0] == 'dpkg-query':
-            return 'installed ' + self.version if self.present else None
+            package = args[-1]
+            key = 'cloudwatch' if package == 'amazon-cloudwatch-agent' else package
+            return 'installed ' + self.versions.get(key, self.version) if self.present else None
         if args[:2] == ['systemctl', 'show']:
-            return 'loaded' if self.present and args[-1] == 'amazon-ssm-agent.service' else 'not-found'
-        if args[0].endswith('/amazon-ssm-agent'):
-            return 'SSM Agent version: 3.3.1.0'
+            return self.units[args[-1]]
+        if args == ['snap', 'list', 'amazon-ssm-agent']:
+            return self.snap
+        if args == SSM_PROBE:
+            return 'SSM Agent version: 3.3.4793.0'
         if args[0] == 'test':
-            return '' if self.present and args[-1] != '/usr/local/aws-cli' else None
+            return '' if args[1] == '-e' and (self.present or args[-1] in self.paths) else None
         if '/usr/local/bin/aws' in args:
-            return 'aws-cli/2.31.0 Python/3.13 Linux/amd64'
+            return 'aws-cli/' + self.versions['aws-cli'] + ' Python/3.13 Linux/amd64'
         if args[0] == '/usr/bin/tailscale':
-            return '1.88.0\n  version details'
+            return self.versions['tailscale'] + '\n  version details'
         if args[-1] == '--version' and 'forge' in args:
-            return 'codex-cli 0.40.0'
+            return 'codex-cli ' + self.versions['codex']
         if args[:2] == ['apt-cache', 'policy']:
             return candidate(self.version)
         if args[0] == 'curl':
-            Path(args[-1]).write_bytes(b'synthetic artifact')
-        if args[0] in ('apt-get', 'dpkg', 'snap', 'sh', 'sudo') or args[0].endswith('/aws/install'):
+            Path(args[args.index('-o') + 1]).write_bytes(self.artifact)
+        if (args[0] in ('apt-get', 'dpkg') or args[0].endswith('/aws/install')
+                or args[:5] == FORGE + ['ln']):
             self.present = True
         return ''
 
@@ -63,19 +83,28 @@ class Fake:
 class HostToolsTests(unittest.TestCase):
     def setUp(self):
         self.profile = copy.deepcopy(BASE)
-        # Fixture time is fixed, never extend the deployed policy to make tests pass.
-        self.valid_patch = patch.object(ht, 'validate', side_effect=lambda p: original_validate(p, TODAY))
-        self.valid_patch.start()
-        self.addCleanup(self.valid_patch.stop)
+
+    def synthetic_download(self, adapter):
+        c = component(self.profile, adapter)
+        c['version']['sha256'] = hashlib.sha256(ARTIFACT).hexdigest()
+        return c
 
     def invalid(self, mutate):
         p = copy.deepcopy(self.profile)
         mutate(p)
+        fake = Fake()
         with self.assertRaises(ht.ProfileError):
-            ht.Provisioner(p, Fake())
+            ht.Provisioner(p, fake)
+        self.assertEqual(fake.calls, [])
 
     def test_baseline_and_duplicate_json(self):
-        original_validate(self.profile, TODAY)
+        ht.validate(BASE)
+        self.assertTrue(all(c['version']['exception'] is None for c in BASE['components']))
+        self.assertEqual({c['adapter']: c['version']['value'] for c in BASE['components']
+                          if c['version']['policy'] == 'exact'}, PINS)
+        ssm = component(BASE, 'ssm')
+        self.assertEqual(ssm['source'], 'ami:ubuntu-noble/amazon-ssm-agent')
+        self.assertEqual(ssm['version']['policy'], 'distribution')
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)/'p.json'
             p.write_text('{"schema_version":1,"schema_version":1}')
@@ -109,22 +138,40 @@ class HostToolsTests(unittest.TestCase):
             with self.subTest(mutate=mutate):
                 self.invalid(mutate)
 
-    def test_exception_dates_and_scope(self):
-        p = self.profile
-        channels = {c['id']: c['version']['exception'] for c in p['components']
-                    if c['version']['policy'] == 'channel'}
-        self.assertEqual(set(channels), {'ssm', 'aws-cli', 'tailscale', 'cloudwatch', 'codex'})
-        for name, exception in channels.items():
-            with self.subTest(channel=name):
-                self.assertEqual(exception['approved_on'], '2026-12-11')
-                self.assertEqual(exception['expires_on'], '2026-12-18')
-        original_validate(p, TODAY)
-        original_validate(p, dt.date(2026, 12, 18))
-        for day in (dt.date(2026, 12, 10), dt.date(2026, 12, 19)):
-            with self.assertRaises(ht.ProfileError):
-                original_validate(p, day)
-        for field, value in [('owner', 'someone'), ('scope', 'other'), ('expires_on', 'bad')]:
-            self.invalid(lambda p: p['components'][-1]['version']['exception'].update({field:value}))
+    def test_old_channels_and_even_future_waivers_are_rejected(self):
+        old = {'ssm': 'snap:amazon-ssm-agent/latest/stable',
+               'aws-cli': 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip',
+               'tailscale': 'https://tailscale.com/install.sh',
+               'cloudwatch': 'https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb',
+               'codex': 'https://chatgpt.com/codex/install.sh'}
+        for adapter, source in old.items():
+            with self.subTest(adapter=adapter):
+                self.invalid(lambda p: component(p, adapter).update(source=source))
+                for expiry in ('2026-12-18', '2099-12-31'):
+                    waiver = dict(owner='project owner', scope=adapter, reason='synthetic',
+                                  approved_on='2026-12-11', expires_on=expiry, removal='remove')
+                    self.invalid(lambda p: component(p, adapter)['version'].update(exception=waiver))
+                    self.invalid(lambda p: component(p, adapter).update(
+                        source=source, version=dict(policy='channel', value=None, sha256=None, exception=waiver)))
+
+    def test_download_policy_is_exact_and_bound_to_version_and_origin(self):
+        for adapter in PINS:
+            with self.subTest(adapter=adapter):
+                for change in ({'policy': 'distribution', 'value': None, 'sha256': None},
+                               {'value': 'latest'}, {'value': None}, {'sha256': None}, {'sha256': 'g'*64}):
+                    self.invalid(lambda p: component(p, adapter)['version'].update(change))
+                source = component(self.profile, adapter)['source']
+                for other in (source.replace('https://', 'http://'), source + '?version=other',
+                              source.replace('https://', 'https://example.invalid/')):
+                    self.invalid(lambda p: component(p, adapter).update(source=other))
+                self.invalid(lambda p: component(p, adapter).update(source=source.replace(
+                    PINS[adapter].removesuffix('-1'), '9.9.9')))
+        self.invalid(lambda p: component(p, 'ssm')['version'].update(sha256='a'*64))
+        self.invalid(lambda p: component(p, 'codex').update(identity='root'))
+        for package in ('tailscale', 'amazon-cloudwatch-agent', 'amazon-ssm-agent'):
+            with self.subTest(duplicate=package):
+                self.invalid(lambda p: p['components'].append(
+                    dict(p['components'][0], id='duplicate', package=package)))
 
     def test_selected_origin_and_version(self):
         ht.check_ubuntu_candidate(candidate())
@@ -143,7 +190,9 @@ class HostToolsTests(unittest.TestCase):
         for _ in range(2):
             for c in self.profile['components']:
                 engine.install(c)
-        self.assertFalse(any(c[0] in ('apt-get','curl','snap','sh','unzip','dpkg') for c in fake.calls))
+        self.assertFalse(any(c[0] in ('apt-get', 'curl', 'sh', 'unzip', 'dpkg')
+                             or (c[0] == 'snap' and c[1] != 'list')
+                             or (c[0] == 'sudo' and c[-1] != '--version') for c in fake.calls))
 
     def test_install_missing_apt_and_no_silent_exact_fallback(self):
         fake = Fake(); fake.present = False
@@ -197,34 +246,90 @@ class HostToolsTests(unittest.TestCase):
         self.assertFalse(any(x[0]=='apt-get' for x in fake.calls))
 
     def test_bad_artifact_never_executes(self):
-        c = next(c for c in self.profile['components'] if c['adapter']=='aws-cli')
-        c['version'].update(policy='exact',value='2.31.0',sha256='0'*64,exception=None)
-        c['source']='https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.31.0.zip'
-        fake=Fake(); fake.present=False
-        engine=ht.Provisioner(self.profile,fake)
-        with self.assertRaisesRegex(ht.ProfileError,'integrity'): engine.install(c)
-        self.assertFalse(any(x[0]=='unzip' or x[0].endswith('/aws/install') for x in fake.calls))
+        for adapter in PINS:
+            with self.subTest(adapter=adapter):
+                c = self.synthetic_download(adapter)
+                fake = Fake()
+                fake.present = False
+                fake.artifact = b'corrupt'
+                with self.assertRaisesRegex(ht.ProfileError, 'integrity'):
+                    ht.Provisioner(self.profile, fake).install(c)
+                self.assertEqual([a[0] for a in fake.calls if a[0] not in ('test', 'dpkg-query')], ['curl'])
 
     def test_download_failure_has_no_fallback(self):
-        fake=Fake(); fake.present=False; fake.fail='curl'
-        engine=ht.Provisioner(self.profile,fake)
-        with self.assertRaises(ht.ProfileError): engine.install(self.profile['components'][-1])
-        self.assertEqual(sum(x[0]=='curl' for x in fake.calls),1)
-        self.assertFalse(any(x[0]=='sudo' for x in fake.calls))
+        for adapter in PINS:
+            with self.subTest(adapter=adapter):
+                fake = Fake()
+                fake.present = False
+                fake.fail = 'curl'
+                with self.assertRaises(ht.ProfileError):
+                    ht.Provisioner(self.profile, fake).install(component(self.profile, adapter))
+                self.assertEqual([a[0] for a in fake.calls if a[0] not in ('test', 'dpkg-query')], ['curl'])
 
-    def test_channel_installers_and_codex_identity(self):
-        for c in self.profile['components']:
-            if c['adapter']=='apt': continue
-            fake=Fake(); fake.present=False
-            engine=ht.Provisioner(self.profile,fake)
-            engine.install(c)
-            if c['adapter']=='codex':
-                calls=[x for x in fake.calls if x[:5]==['sudo','-u','forge','-H','env']]
-                self.assertEqual(len(calls),1)
-                self.assertIn('CODEX_INSTALL_DIR=/home/forge/.local/bin',calls[0])
+    def test_exact_installers_verify_and_preserve_codex_identity(self):
+        for adapter, version in PINS.items():
+            with self.subTest(adapter=adapter):
+                c = self.synthetic_download(adapter)
+                fake = Fake()
+                fake.present = False
+                engine = ht.Provisioner(self.profile, fake)
+                engine.install(c)
+                self.assertEqual(engine.verify(c)['version'], version)
+                downloads = [args for args in fake.calls if args[0] == 'curl']
+                self.assertEqual(len(downloads), 1)
+                self.assertIn(c['source'], downloads[0])
+                artifact = downloads[0][downloads[0].index('-o') + 1]
+                self.assertFalse(Path(artifact).exists())
+                self.assertFalse(any('sh' in args or 'bash' in args for args in fake.calls))
+                if adapter in ('tailscale', 'cloudwatch'):
+                    self.assertIn(['dpkg', '-i', artifact], fake.calls)
+                elif adapter == 'codex':
+                    steps = [args for args in fake.calls if args[0] not in ('curl', 'test') and args[-1] != '--version']
+                    base = '/home/forge/.codex/packages/standalone'
+                    release = base + '/releases/' + version + '-x86_64-unknown-linux-musl'
+                    self.assertEqual(steps, [
+                        FORGE + ['mkdir', '-p', base + '/releases'],
+                        FORGE + ['mkdir', release],
+                        FORGE + ['tar', '-xzf', artifact, '--no-same-owner', '-C', release],
+                        FORGE + ['ln', '-sT', 'bin/codex', release + '/codex'],
+                        FORGE + ['ln', '-sT', release, base + '/current'],
+                        FORGE + ['ln', '-sT', base + '/current/bin/codex', '/home/forge/.local/bin/codex'],
+                    ])
+                    probes = [args for args in fake.calls if args[-1] == '--version']
+                    self.assertTrue(probes)
+                    self.assertTrue(all(args[0] == 'sudo' and 'forge' in args for args in probes))
+
+    def test_conflicting_installs_are_never_replaced(self):
+        for adapter in PINS:
+            with self.subTest(adapter=adapter):
+                fake = Fake()
+                fake.versions[adapter] = '2.0.0'
+                with self.assertRaises(ht.ProfileError):
+                    ht.Provisioner(self.profile, fake).install(component(self.profile, adapter))
+                self.assertTrue(all(args[0] in ('test', 'dpkg-query') or args[-1] in ('version', '--version')
+                                    for args in fake.calls))
+        for adapter, path in [('aws-cli', '/usr/local/aws-cli'), ('cloudwatch', '/opt/aws/amazon-cloudwatch-agent'),
+                              ('tailscale', '/usr/bin/tailscale')]:
+            with self.subTest(tree=path):
+                fake = Fake()
+                fake.present = False
+                fake.paths.add(path)
+                with self.assertRaises(ht.ProfileError):
+                    ht.Provisioner(self.profile, fake).install(self.synthetic_download(adapter))
+                self.assertTrue(all(args[0] in ('test', 'dpkg-query', 'curl') for args in fake.calls))
+
+    def test_tailscale_package_must_match_executable(self):
+        fake = Fake()
+        def runner(args, **kwargs):
+            if args == ['/usr/bin/tailscale', 'version']:
+                return '1.0.0'
+            return fake(args, **kwargs)
+        with self.assertRaisesRegex(ht.ProfileError, 'binary and package differ'):
+            ht.Provisioner(self.profile, runner).install(component(self.profile, 'tailscale'))
+        self.assertEqual([args[0] for args in fake.calls], ['dpkg-query'])
 
     def test_aws_installer_permissions_are_scoped(self):
-        c = next(c for c in self.profile['components'] if c['adapter'] == 'aws-cli')
+        c = self.synthetic_download('aws-cli')
         fake = Fake(); fake.present = False
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -269,20 +374,34 @@ class HostToolsTests(unittest.TestCase):
     def test_retire_optional_package_preserves_others(self):
         optional=copy.deepcopy(self.profile['components'][0]); optional.update(id='optional-tool',package='ripgrep')
         before=copy.deepcopy(self.profile); before['components'].append(optional)
-        original_validate(before,TODAY)
+        ht.validate(before)
         fake=Fake(); engine=ht.Provisioner(self.profile,fake)
         engine.phase('base-packages')
         self.assertFalse(any('ripgrep' in x or 'remove' in x or 'autoremove' in x for x in fake.calls))
 
-    def test_conflicting_ssm_units_are_not_repaired(self):
-        fake=Fake()
-        def both(args, optional=False):
-            if args[:2]==['systemctl','show']: return 'loaded'
-            return fake(args,optional=optional)
-        engine=ht.Provisioner(self.profile,both)
-        c=next(c for c in self.profile['components'] if c['adapter']=='ssm')
-        with self.assertRaisesRegex(ht.ProfileError,'conflicting SSM'): engine.install(c)
-        self.assertEqual(fake.calls,[])
+    def test_ssm_only_accepts_the_preinstalled_official_snap(self):
+        c = component(self.profile, 'ssm')
+        fake = Fake()
+        receipt = ht.Provisioner(self.profile, fake).verify(c)
+        self.assertEqual(receipt['version'], '3.3.4793.0')
+        self.assertEqual(receipt['policy'], 'distribution')
+        self.assertIn(SSM_PROBE, fake.calls)
+        for deb, snap in [('loaded', 'loaded'), ('loaded', 'not-found'), ('not-found', 'not-found'),
+                          ('not-found', 'masked'), (None, 'loaded')]:
+            with self.subTest(deb=deb, snap=snap):
+                fake = Fake()
+                fake.units = {SSM_DEB: deb, SSM_SNAP: snap}
+                with self.assertRaises(ht.ProfileError):
+                    ht.Provisioner(self.profile, fake).install(c)
+                self.assertTrue(all(args[:2] == ['systemctl', 'show'] for args in fake.calls))
+        for change in [('aws-snap-publisher**', 'other**'), ('3.3.4793.0', '3.3.4794.0')]:
+            with self.subTest(change=change):
+                fake = Fake()
+                fake.snap = fake.snap.replace(*change)
+                with self.assertRaises(ht.ProfileError):
+                    ht.Provisioner(self.profile, fake).install(c)
+                self.assertTrue(all(args[:2] in (['systemctl', 'show'], ['snap', 'list']) or args == SSM_PROBE
+                                    for args in fake.calls))
 
     def test_failed_final_verification_cannot_publish_receipt(self):
         with tempfile.TemporaryDirectory() as d:
@@ -342,9 +461,12 @@ class HostToolsTests(unittest.TestCase):
         import jsonschema
         schema=ht.load(ROOT/'infra/dev-host/host-tools.schema.json')
         jsonschema.Draft202012Validator.check_schema(schema)
-        jsonschema.validate(self.profile,schema)
-        p=copy.deepcopy(self.profile); p['components'][0]['version']['command']='id'
-        with self.assertRaises(jsonschema.ValidationError): jsonschema.validate(p,schema)
+        jsonschema.validate(BASE,schema)
+        for change in ({'command': 'id'}, {'policy': 'channel'}, {'exception': {'expires_on': '2099-12-31'}}):
+            p = copy.deepcopy(BASE)
+            p['components'][0]['version'].update(change)
+            with self.subTest(change=change), self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(p, schema)
 
     def test_checkout_cannot_provision(self):
         result=subprocess.run(['python3',str(HELPER),'begin'],capture_output=True,text=True)
@@ -383,6 +505,5 @@ class HostToolsTests(unittest.TestCase):
         self.assertNotIn('curl -fsSL',s)
 
 
-original_validate=ht.validate
 if __name__=='__main__':
     unittest.main(verbosity=2)

@@ -33,7 +33,7 @@ def main():
     args=parser.parse_args();base=Path(args.directory).absolute()
     app.need(not base.exists() and base.parent.is_dir(),'conflict');base.mkdir(mode=0o700)
     app.PROJECTS=base;app.STORE=base/'.gptclaw-runtime/v1'
-    roots=[Path(app.create(name,template='expo-react-native',template_version='1.2.0')['root']) for name in ['mobile-one','mobile-two']]
+    roots=[Path(app.create(name,template='expo-react-native',template_version='1.2.1')['root']) for name in ['mobile-one','mobile-two']]
     for root in roots:repos.adapt_guidance(root,root.name,waived=True)
     name='gptclaw-mobile-check-'+uuid.uuid4().hex;records=[]
     def run(root,argv,passed=True):

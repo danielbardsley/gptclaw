@@ -2,7 +2,7 @@
 
 - **Status:** Deployed; remaining acceptance pending
 - **Owner:** Daniel
-- **Last updated:** 2026-10-09 (America/New_York)
+- **Last updated:** 2026-12-20 (America/New_York)
 - **Specification:** [SPEC-015](spec.md)
 - **Design:** [TDD-015](technical-design.md)
 
@@ -89,6 +89,14 @@ sources and adapters. No host installation or replacement is authorized.
 
 - [x] Record the five decisions in the profile and [runbook](../../runbooks/manage-host-tools.md#temporary-existing-channel-exceptions)
   and test the approval dates and refusal outside the window.
-- [ ] The project owner must replace the channels through reviewed versioned
-  sources and verification adapters, or leave provisioning and the protected
-  workflow blocked from December 19. No automatic extension.
+- [x] Let the former approvals expire on December 18. The old profile blocked
+  further runs from December 19. No extension was granted.
+
+## December 20 source repair for HTP-002 and AC-002
+
+- [x] Replace the SSM installer with an AMI prerequisite and verified snap.
+  Pin the four downloaded tools and verify vendor evidence and installed versions.
+- [x] Reject channel waivers, unapproved sources, changed artifacts and
+  conflicting installations. Update the runbook and [local evidence](acceptance.md).
+- [ ] Confirm the repository workflows on the reviewed revision. Keep any future
+  replacement and access verification under T-006 and T-007.

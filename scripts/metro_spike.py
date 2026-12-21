@@ -101,6 +101,13 @@ def source_inventory(root):
                     with directory(parent=parent,name=name) as child:walk(child,relative)
                 else:record(parent,name,relative)
         for name in sorted(ROOT_FILES):record(parent,name,name)
+        try:
+            os.stat(deps.MOBILE_PATCH_FILE, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            record(parent, deps.MOBILE_PATCH_FILE, deps.MOBILE_PATCH_FILE)
+            app.need(output[deps.MOBILE_PATCH_FILE] == deps.MOBILE_PATCH_SHA256, 'conflict')
         for name in sorted(ROOT_DIRS):
             try:os.stat(name,dir_fd=parent,follow_symlinks=False)
             except FileNotFoundError:continue

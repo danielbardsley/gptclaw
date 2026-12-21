@@ -30,3 +30,54 @@ is claimed. Full repository gate and final diff checks remain pending.
 
 The exact mobile security overrides, Zod major compatibility obligation and
 single package-age disposition are recorded in [the design](technical-design.md).
+
+## December follow-up on [PR #135](https://github.com/danielbardsley/gptclaw/pull/135)
+
+At `623aefc` all 16 [active matrix jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50677689847)
+and seven [private application jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50677689753)
+failed dependency audits. See the [repair design](technical-design.md) for
+the successor versions and the Expo compatibility patch.
+
+Local evidence for 1.2.1 on December 20, 2026 follows.
+
+- Frozen restores and audits passed in pinned containers. Both distinct Python
+  graphs had no reported vulnerabilities. All nine pnpm projects had zero high
+  or critical findings. The five non-mobile projects each reported ten moderate
+  findings, with four low findings on Fastify. Each Expo project reported six
+  moderate findings. No advisory exceptions were added.
+- All four Expo security test suites passed, including encoded query parameter
+  round trips. Dependency policy accepted the exact locks and rejected a
+  changed or missing patch. The synthetic native archive and Metro copy checks
+  passed. These tests used no live build service or devices.
+- All 50 catalogue entries passed integrity and Git index checks against
+  `748c24d`. The 29 quality tests, 2 diagnostics tests, 51 Metro session tests
+  and 22 retention tests passed. Full remote generation, private integration
+  and matrix outcomes belong to the current PR checks. The local static export
+  stopped during trace collection under load, before its link checks.
+
+The separate [host profile check](https://github.com/danielbardsley/gptclaw/actions/runs/50677690010/job/156375964499)
+reports expired channel approvals for SSM, AWS CLI, Tailscale, CloudWatch and
+Codex as of December 18. The follow-up [host source repair](../015-host-tool-profile/acceptance.md)
+removes those exceptions without a deployment or application migration.
+
+On `4f8418e`, all 12 [quality matrix jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684350888),
+eight [private application jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684350869)
+and the [dashboard](https://github.com/danielbardsley/gptclaw/actions/runs/50684350877)
+passed. This includes the static export and browser checks.
+
+### Catalogue and mobile packaging checks
+
+On `fabf8a7`, GitHub Actions passed the [exact release generation and immutability job](https://github.com/danielbardsley/gptclaw/actions/runs/50684044996/job/156395935486)
+and all three [production template jobs](https://github.com/danielbardsley/gptclaw/actions/runs/50684045123).
+The dashboard preloader rejected the expanded catalogue at its 64 MiB limit.
+The cache now stores one immutable byte string per distinct payload and
+rechecks every file path. The local catalogue measured 2,542 inputs,
+68,932,888 bytes in total and 7,932,781 distinct bytes. All 14 dashboard
+read tests and 11 collector tests passed, including byte changes at a
+duplicate path and rejection of excess distinct bytes.
+
+Both development-client starters include the decoder patch in the EAS file
+list. The local native archive regression and the complete baseline integrity
+check passed again. The Expo development tests passed on retry after a local
+timeout, and an Android bundle exported successfully. The FastAPI PostgreSQL
+fixture also passed migration, restore and restart checks.

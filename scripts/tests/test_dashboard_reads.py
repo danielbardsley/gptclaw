@@ -47,6 +47,28 @@ class TrustedTests(unittest.TestCase):
                 (source.parent/'v2.json').write_text('{}')
                 self.assertFalse(cache.unchanged())
 
+    def test_catalogue_shares_identical_assets_and_bounds_distinct_bytes(self):
+        with tempfile.TemporaryDirectory(prefix='trusted-releases-') as temp:
+            root = Path(temp)
+            (root/'config/templates').mkdir(parents=True)
+            (root/'config/toolchains').mkdir()
+            first, second = (root/'config/templates'/name for name in ('v1.json', 'v2.json'))
+            content = b'{"shared":true}'
+            first.write_bytes(content)
+            second.write_bytes(content)
+            def loader():
+                return deps.read_bytes(first), deps.read_bytes(second)
+            with patch.object(app, 'REPO', root), patch.object(reads, 'MAX_CATALOGUE_BYTES', len(content)):
+                cache = reads.CatalogueCache(loader)
+                self.assertIs(cache.value[0], cache.value[1])
+                self.assertEqual(len(cache.inputs), 2)
+                self.assertTrue(cache.unchanged())
+                second.write_bytes(b'{"shared":null}')
+                self.assertFalse(cache.unchanged())
+                with self.assertRaises(app.AppError):
+                    reads.CatalogueCache(loader)
+                self.assertNotEqual(*loader())
+
     def test_manifest_parse_cache_tracks_exact_text_and_does_not_cross_reads(self):
         import project_manifest as manifests
         text = 'schema_version: 1\nproject: {id: example}\n'

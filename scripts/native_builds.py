@@ -64,7 +64,7 @@ def source(root):
         need(stage == '0' and mode in {'100644', '100755'}, 'path')
         path = PurePosixPath(name)
         need(not path.is_absolute() and '..' not in path.parts and name == path.as_posix(), 'path')
-        if name not in ROOT_FILES and path.parts[0] not in {'src', 'assets'}:
+        if name not in ROOT_FILES and name != deps.MOBILE_PATCH_FILE and path.parts[0] not in {'src', 'assets'}:
             continue
         need(not any(part.startswith('.') for part in path.parts)
              and not any(re.search(r'(?i)(secret|credential|\.env|\.pem$|\.key$|\.keystore$|\.p12$|\.sqlite|\.db$)', part) for part in path.parts))
@@ -76,6 +76,11 @@ def source(root):
         need(total <= MAX_ARCHIVE and len(selected) < MAX_FILES)
         selected[name] = data
     need(ROOT_FILES <= set(selected))
+    workspace = deps.yaml_documents(selected['pnpm-workspace.yaml'])[0]
+    deps.validate_workspace(workspace, deps.policy()[0], mobile=True)
+    need((deps.MOBILE_PATCH_FILE in selected) == ('patchedDependencies' in workspace))
+    if deps.MOBILE_PATCH_FILE in selected:
+        need(hashlib.sha256(selected[deps.MOBILE_PATCH_FILE]).hexdigest() == deps.MOBILE_PATCH_SHA256)
     package = deps.json_data(selected['package.json'])
     need(not any(k.startswith('eas-') or k in {'preinstall', 'postinstall', 'install', 'prepare', 'prepublish'} for k in package.get('scripts', {})))
     need(set(package) <= {'name','version','private','main','license','description','packageManager','engines','gptclawMobile','scripts','dependencies','devDependencies','optionalDependencies'})

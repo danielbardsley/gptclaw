@@ -7,6 +7,33 @@
 - **Review:** [PR #25](https://github.com/danielbardsley/gptclaw/pull/25), merged as `c4c273c8aae5c2ff848576ab7d294b49d2017c94`
 - **Plans:** [Specification](spec.md) · [Design](technical-design.md) · [Tasks](tasks.md)
 
+## December 20, 2026 source repair for PR #135
+
+The [development host check](https://github.com/danielbardsley/gptclaw/actions/runs/50684350868)
+on `4f8418e` rejected the five channel approvals that expired December 18.
+The [new profile](../../infra/dev-host/host-tools.json) removes those channels.
+The deployment and receipt evidence below relates to earlier revisions.
+
+| Adapter | Read-only evidence and source selection |
+|---|---|
+| SSM | Ubuntu 24.04 supplied one loaded [SSM snap](https://docs.aws.amazon.com/systems-manager/latest/userguide/agent-install-ubuntu-64-snap.html) from `aws-snap-publisher`. Both probes reported `3.3.4793.0`. The version is observed, with no bootstrap download. |
+| AWS CLI | The installed CLI reported `2.37.11`. The exact Linux x86-64 zip passed [AWS signature verification](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). |
+| CloudWatch | The installed package and verified Ubuntu amd64 deb reported `1.300073.2b1889-1`. The [detached signature](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/verify-CloudWatch-Agent-Package-Signature.html) passed. |
+| Tailscale | The installed binary and package reported `1.104.6`. The [Noble repository signature](https://pkgs.tailscale.com/stable/ubuntu/dists/noble/InRelease), package index hash and deb digest matched. |
+| Codex | The user CLI reported `0.177.3`. The full standalone musl archive matched the [release asset digest](https://api.github.com/repos/openai/codex/releases/tags/rust-v0.177.3) and contained the expected entry point and support binaries. |
+
+All four downloaded SHA-256 values are in the profile. The new validator
+passed with no date adjustment. All 27 synthetic host-tool tests passed,
+including refusal of changed downloads and late or expired waivers. Bash
+syntax, Terraform 1.16.5 format, backend-free initialization with the locked
+providers, validation and all 35 development-host Terraform tests passed.
+AWS was mocked. The real local cloud-init rendering passed its size check.
+
+See [PR #135](https://github.com/danielbardsley/gptclaw/pull/135) for current
+CI. No installer was executed on the host, no new receipt was published and
+no replacement, deployment or live recovery test took place. Follow the
+[runbook](../../runbooks/manage-host-tools.md) for those separate operations.
+
 ## Authorization and source disposition
 
 Daniel authorized implementation with “Implement SYS-004” and approved temporary

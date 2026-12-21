@@ -162,7 +162,7 @@ jobs:
       - name: Prepare isolated validator dependencies
         run: python3 scripts/setup-project-manifest.py --venv .venv-manifest
       - name: Build exact mobile authoring toolchain
-        run: docker build -t gptclaw-mobile-ci -f templates/apps/releases/expo-react-native/1.2.0/checks/toolchain/Containerfile templates/apps/releases/expo-react-native/1.2.0/checks/toolchain
+        run: docker build -t gptclaw-mobile-ci -f templates/apps/releases/expo-react-native/1.2.1/checks/toolchain/Containerfile templates/apps/releases/expo-react-native/1.2.1/checks/toolchain
       - name: Generate two native projects and verify both targets and defect rejection
         run: .venv-manifest/bin/python scripts/tests/check_mobile_template.py "$RUNNER_TEMP/gptclaw-mobile-source" --engine docker --image gptclaw-mobile-ci
 
@@ -245,7 +245,7 @@ jobs:
       - run: docker build -f templates/apps/node-toolchain/Containerfile -t gptclaw-toolchain-ci templates/apps/node-toolchain
       - run: .venv-manifest/bin/python scripts/tests/check_fastify_template.py "$RUNNER_TEMP/gptclaw-fastify-template"
       - name: Build standalone compiled API container
-        run: docker build -f templates/apps/releases/fastify/1.0.0/Containerfile -t gptclaw-fastify-compiled templates/apps/releases/fastify/1.0.0
+        run: docker build -f templates/apps/releases/fastify/1.2.1/Containerfile -t gptclaw-fastify-compiled templates/apps/releases/fastify/1.2.1
       - name: Verify standalone image as its unprivileged user
         run: docker run --rm --cap-drop=all --security-opt=no-new-privileges --memory=1536m --cpus=1 --pids-limit=256 gptclaw-fastify-compiled pnpm verify
 

@@ -362,6 +362,13 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
   [Technical design](052-project-journey-skills/technical-design.md) ·
   [Tasks](052-project-journey-skills/tasks.md)
 
+- **054 — Taking a private application to production (In review):**
+  [Specification](054-production-launch/spec.md) ·
+  [Technical design](054-production-launch/technical-design.md) ·
+  [Tasks](054-production-launch/tasks.md) ·
+  [Launch kit](../templates/production/v1/README.md) ·
+  [Verification and open trials](054-production-launch/acceptance.md)
+
 ## Android application evidence
 
 [Fieldnotes build and preview evidence](049-android-installable-builds/acceptance.md) covers the October pilot. Its [build plan](049-android-installable-builds/spec.md)

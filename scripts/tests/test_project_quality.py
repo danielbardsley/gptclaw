@@ -16,6 +16,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/'scripts'))
 spec = importlib.util.spec_from_file_location('quality', ROOT/'scripts/project_quality_core.py')
 q = importlib.util.module_from_spec(spec); spec.loader.exec_module(q)
 
@@ -43,7 +44,7 @@ class QualityTests(unittest.TestCase):
             'expo-development-notes': ['checks/contract.cjs', 'checks/contract.test.cjs'],
         }
         for family, names in paths.items():
-            for version in ('1.1.1', '1.2.0'):
+            for version in ('1.1.1', '1.2.0', '1.2.1'):
                 root = releases/family/version
                 for name in names:
                     with self.subTest(family=family, version=version, name=name):
@@ -62,6 +63,22 @@ class QualityTests(unittest.TestCase):
         release['provider'] = 'unknown-v1'
         with patch.object(matrix, 'retirements', return_value={}), patch.object(matrix.templates, 'catalogue', return_value=({}, {('unknown', '1.0.0'): (release, {})})):
             with self.assertRaises(matrix.app.AppError): matrix.matrix()
+
+    def test_patched_successors_run_and_retired_graphs_still_generate(self):
+        import quality_templates as matrix
+        cells = {(v['id'], v['version']): v for v in matrix.matrix()}
+        families = {name for name, version in cells if version == '1.2.0'} | {'fastify'}
+        self.assertEqual(len(families), 11)
+        for name in families:
+            with self.subTest(template=name):
+                current = cells[name, '1.2.1']
+                self.assertEqual(current['checks'], 'static' if name == 'nextjs-static' else 'full')
+                versions = ['1.1.0' if name == 'fastify' else '1.2.0']
+                if name in {'expo-development-notes', 'expo-notes', 'fastapi-postgres', 'notes', 'notes-postgres'}:
+                    versions.append('1.1.1')
+                for version in versions:
+                    self.assertEqual(cells[name, version]['checks'], 'historical-generation')
+                    self.assertIn('Successor: '+name+'@1.2.1', cells[name, version]['reason'])
 
     def test_retirement_requires_existing_active_quality_successor_and_preserves_generation(self):
         from unittest.mock import patch

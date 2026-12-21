@@ -1,0 +1,148 @@
+# Adopt in the product repository at .github/workflows/build.yml.
+# The foundation owns the protected build environment, role and ECR repository.
+name: Build a reviewed candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.repository }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the exact source in disposable fixtures
+        run: ./pilot/verify.sh docker
+
+  build:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    environment: build
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      image-attestation: ${{ steps.image.outputs.attestation-url }}
+      candidate-attestation: ${{ steps.candidate.outputs.attestation-url }}
+    env:
+      REGISTRY: ${{ vars.REGISTRY }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      BUILD_ROLE: ${{ vars.BUILD_ROLE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Bind the build repository and role
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$REGISTRY" =~ ^([0-9]{12})[.]dkr[.]ecr[.]([a-z0-9-]+)[.]amazonaws[.]com/build/([a-z][a-z0-9]{2,11})$ ]]
+          account=${BASH_REMATCH[1]}
+          [[ "$AWS_REGION" == "${BASH_REMATCH[2]}" ]]
+          [[ "$BUILD_ROLE" == "arn:aws:iam::${account}:role/build-${BASH_REMATCH[3]}" ]]
+          tree=$(git rev-parse HEAD:pilot)
+          [[ "$tree" =~ ^[a-f0-9]{40}$ && "$(git cat-file -t "$tree")" == tree ]]
+          echo "account=$account" >> "$GITHUB_OUTPUT"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      - name: Assume the project build role using OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.BUILD_ROLE }}
+          role-session-name: candidate-${{ github.run_id }}
+          allowed-account-ids: ${{ steps.scope.outputs.account }}
+          unset-current-credentials: true
+
+      - name: Publish once and verify the immutable image scan
+        id: publish
+        env:
+          SOURCE_TREE: ${{ steps.scope.outputs.tree }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          host=${REGISTRY%%/*}
+          repository=${REGISTRY#*/}
+          # A retry must reconcile a previous push, never attest someone else's tag.
+          aws ecr batch-get-image --repository-name "$repository" --image-ids "imageTag=$GITHUB_SHA" --output json |
+            jq -e '.images == [] and [.failures[].failureCode] == ["ImageNotFound"]' >/dev/null
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/docker.XXXXXXXX")
+          trap 'docker logout "$host" >/dev/null' EXIT
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$host"
+          metadata="$RUNNER_TEMP/build-result.json"
+          # Single-platform manifest for ECR basic scanning. GitHub signs the digest below.
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --file pilot/Dockerfile --tag "$REGISTRY:$GITHUB_SHA" --push --metadata-file "$metadata" pilot
+          digest=$(jq -er '."containerimage.digest"' "$metadata")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          pushed=$(aws ecr describe-images --repository-name "$repository" --image-ids "imageTag=$GITHUB_SHA" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$digest" == "$pushed" ]]
+          aws ecr wait image-scan-complete --repository-name "$repository" --image-id "imageDigest=$digest"
+          aws ecr describe-image-scan-findings --repository-name "$repository" --image-id "imageDigest=$digest" \
+            --no-paginate --output json |
+            jq -e --arg digest "$digest" '
+              .imageId.imageDigest == $digest and .imageScanStatus.status == "COMPLETE" and
+              (.imageScanFindings.findingSeverityCounts |
+                type == "object" and (.HIGH // 0) == 0 and (.CRITICAL // 0) == 0)' >/dev/null
+          jq -n --arg digest "$digest" --arg source "$GITHUB_SHA" --arg registry "$REGISTRY" \
+            --arg repository "$GITHUB_REPOSITORY" --arg source_tree "$SOURCE_TREE" \
+            '{digest:$digest,source:$source,registry:$registry,repository:$repository,source_tree:$source_tree}' \
+            > "$RUNNER_TEMP/candidate.json"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the image by digest
+        id: image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ vars.REGISTRY }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: false
+          create-storage-record: false
+
+      - name: Attest the release manifest for verification without registry access
+        id: candidate
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/candidate.json
+          create-storage-record: false
+
+      - name: Retain only the attested release manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record release inputs
+        shell: bash
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          IMAGE_ATTESTATION: ${{ steps.image.outputs.attestation-url }}
+          MANIFEST_ATTESTATION: ${{ steps.candidate.outputs.attestation-url }}
+        run: |
+          set -euo pipefail
+          [[ -n "$IMAGE_ATTESTATION" && -n "$MANIFEST_ATTESTATION" ]]
+          printf 'Candidate `%s@%s` from `%s`\n\n[Image](%s) · [Manifest](%s)\n' \
+            "$REGISTRY" "$DIGEST" "$GITHUB_SHA" "$IMAGE_ATTESTATION" "$MANIFEST_ATTESTATION" >> "$GITHUB_STEP_SUMMARY"
