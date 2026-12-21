@@ -1,5 +1,9 @@
 # Prepare one account foundation
 
+For a new account foundation on HCP Terraform Free, follow the
+[initial setup](../initial/README.md). The procedure below requires an
+independent administrative path and support for scoped teams and policies.
+
 The account operator adopts this root in an **existing independently
 authorized administrative Terraform pipeline**. It prepares the workspace
 and GitHub bindings for the [account foundation](../foundation/README.md).

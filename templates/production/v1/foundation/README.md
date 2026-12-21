@@ -1,5 +1,9 @@
 # One account foundation for independent projects
 
+For a new account foundation on HCP Terraform Free, follow the
+[initial setup](../initial/README.md). The procedure below requires an
+independent administrative path and support for scoped teams and policies.
+
 Use a dedicated workflow and HCP workspace for each approved account
 foundation. Public GptClaw can host the workflow for this account. Manage
 the whole registry in that workspace. Adding

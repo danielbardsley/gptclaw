@@ -26,7 +26,8 @@ concurrency:
 jobs:
   bootstrap:
     if: >-
-      vars.BOOTSTRAP_ENABLED == 'true' && github.event_name == 'workflow_dispatch' &&
+      vars.BOOTSTRAP_ENABLED == 'true' && vars.INITIAL_FOUNDATION != 'true' &&
+      github.event_name == 'workflow_dispatch' &&
       github.run_attempt == '1' && github.ref == 'refs/heads/main' &&
       github.event.repository.default_branch == 'main' &&
       !github.event.repository.private && !github.event.repository.fork &&
@@ -55,3 +56,41 @@ jobs:
           BOOTSTRAP_TARGET: ${{ secrets.BOOTSTRAP_TARGET }}
           HCP_TOKEN: ${{ secrets[format('BOOTSTRAP_{0}_HCP_TOKEN', inputs.operation == 'apply' && 'APPLY' || 'PLAN')] }}
         run: python3 -B administration.py "$OPERATION" "$REQUEST_ID" "$RUN_ID"
+
+  initial:
+    environment: foundation-initial
+    permissions:
+      actions: read
+      contents: read
+    if: >-
+      vars.INITIAL_FOUNDATION == 'true' && vars.BOOTSTRAP_ENABLED != 'true' &&
+      vars.PUBLIC_FOUNDATION != 'true' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      !github.event.repository.private && !github.event.repository.fork &&
+      github.repository_id == '1358399482' && github.event.repository.name == 'gptclaw' &&
+      github.actor_id == '8332832' && github.actor_id == github.repository_owner_id
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify initial access and follow one remote Terraform run
+        working-directory: templates/production/v1
+        env:
+          OPERATION: ${{ inputs.operation }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_OWNER_ID: '8332832'
+          RELEASE_REPOSITORY_ID: '1358399482'
+          RELEASE_OPERATOR_ID: '8332832'
+          INITIAL_TARGET: ${{ secrets.INITIAL_TARGET }}
+          INITIAL_HCP_TOKEN: ${{ secrets.INITIAL_HCP_TOKEN }}
+        run: python3 -B administration.py --initial "$OPERATION" "$REQUEST_ID" "$RUN_ID"

@@ -1,5 +1,9 @@
 # Bootstrap the GptClaw account foundation
 
+For a new account foundation on HCP Terraform Free, follow the
+[initial setup](../initial/README.md). The procedure below requires an
+independent administrative path and support for scoped teams and policies.
+
 The optional [bootstrap workflow](../../../../.github/workflows/foundation-bootstrap.yml)
 prepares the foundation workspace and bindings. It cannot create its own administrative
 trust, enroll a product or deploy one. Keep it disabled until the

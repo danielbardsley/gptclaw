@@ -122,9 +122,14 @@ class Remote:
         return safe_id(self.api("/runs", {"data": doc})["data"]["id"], "run")
 
 
-def archive(root, config):
+def archive(root, config, *, initial=False):
     """Package only reviewed declarations, exact public bytes and validated public inputs."""
-    path = Path(root)
+    if initial:
+        require(root in {"bootstrap", "foundation"}, "invalid initial root")
+        path = Path("initial") if root == "bootstrap" else Path("initial/foundation")
+        require(not Path("initial").is_symlink(), "symlinked initial configuration")
+    else:
+        path = Path(root)
     require(not path.is_symlink(), "symlinked Terraform root")
     files = {}
     for p in sorted(path.glob("*.tf")) + [path / ".terraform.lock.hcl"]:
@@ -141,8 +146,8 @@ def archive(root, config):
                 not re.search(rb'\b(provisioner|external|local-exec|remote-exec)\s*"', data),
                 "imperative provisioning is forbidden",
             )
-        files[p.as_posix()] = data
-    if root in {"bootstrap", "foundation"}:
+        files[f"{root}/{p.name}"] = data
+    if not initial and root in {"bootstrap", "foundation"}:
         policy = Path("foundation/launch.rego")
         require(not policy.parent.is_symlink(), "symlinked policy directory")
         require(policy.is_file() and not policy.is_symlink(), "missing enrollment policy")
@@ -442,23 +447,45 @@ def current_main(repo):
     require(head == os.environ["GITHUB_SHA"], "main changed")
 
 
-def inspect_workspace(remote, root, workspace):
+def inspect_workspace(remote, root, workspace, *, initial=False, empty=False, lock_run=None):
     org = os.environ["HCP_ORG"]
     name = os.environ["HCP_WORKSPACE"]
     require(re.fullmatch(r"[\w-]+", org) and re.fullmatch(r"[\w-]+", name), "invalid workspace")
     info = remote.api(f"/organizations/{org}/workspaces/{name}")["data"]
     a = info["attributes"]
+    current = (info["relationships"]["current-run"]["data"] or {}).get("id")
+    if a.get("locked"):
+        owner = info["relationships"].get("locked-by", {}).get("data") or {}
+        require(
+            lock_run and lock_run == current == owner.get("id") and owner.get("type") == "runs",
+            "workspace locked by a different identity",
+        )
     require(
         info["id"] == workspace
         and a["execution-mode"] == "remote"
         and a["auto-apply"] is False
         and a["working-directory"] == root
         and a["terraform-version"] == "1.16.5"
-        and not a.get("vcs-repo")
-        and not a.get("locked"),
+        and not a.get("vcs-repo"),
         "ineligible workspace",
     )
-    return (info["relationships"]["current-run"]["data"] or {}).get("id")
+    if initial:
+        require(
+            a["global-remote-state"] is False
+            and a.get("project-remote-state", False) is False
+            and a["allow-destroy-plan"] is False
+            and a.get("auto-apply-run-trigger", False) is False,
+            "initial workspace must have private state and manual non-destroy runs",
+        )
+        consumers = remote.api(f"/workspaces/{workspace}/relationships/remote-state-consumers")
+        require(consumers["data"] == [], "unexpected remote state sharing")
+        if empty:
+            require(
+                a["resource-count"] == 0
+                and info["relationships"]["current-state-version"]["data"] is None,
+                "initial apply requires empty state",
+            )
+    return current
 
 
 def observe(remote, rid, workspace, key):

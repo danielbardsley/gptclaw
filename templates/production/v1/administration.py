@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+import initial_access
 import release
 import sole_operator
 from launch import Blocked, digest, exact, read, require, unique
@@ -16,6 +17,7 @@ POINTER = Path("environments/bootstrap/request.json")
 # The exact addresses are reviewed inside HCP. Only aggregate counts are read here.
 # Tuples are (additions, changes). Import, replacement and deletion are never allowed.
 EXPECTED = {"trust": {(22, 0)}, "tokens": {(2, 0)}, "records": {(1, 0), (0, 1)}}
+INITIAL_EXPECTED = {phase: {(n, 0)} for phase, n in initial_access.ADDITIONS.items()}
 TERMINAL = {"applied", "canceled", "discarded", "errored", "force_canceled", "planned_and_finished"}
 
 
@@ -66,46 +68,60 @@ def verify_plan(remote, run, phase):
     require(
         plan["id"] == pid and attrs["status"] == "finished"
         and attrs["resource-destructions"] == 0 and attrs["resource-imports"] == 0
-        and changes in EXPECTED[phase],
+        and changes in (EXPECTED | INITIAL_EXPECTED)[phase],
         "unexpected administrative plan, review privately in HCP",
     )
 
 
-def execute(remote, operation, request_id, rid):
-    raw = os.environ.pop("BOOTSTRAP_TARGET", "")
+def execute(remote, operation, request_id, rid, *, initial=False):
+    raw = os.environ.pop("INITIAL_TARGET" if initial else "BOOTSTRAP_TARGET", "")
     repo = os.environ["GITHUB_REPOSITORY"]
     sole_operator.verify_dispatch(repo, public_foundation=True, bootstrap=True)
+    require(operation in {"plan", "apply", "observe"}, "unexpected operation")
     require(raw and len(raw.encode()) <= 32768, "missing administrative target")
     target = json.loads(raw, object_pairs_hook=unique)
     pointer = read(POINTER)
     phase = pointer["phase"]
-    require(pointer == prepare(target, phase, request_id), "administrative target or request changed")
-    management = target["management"]
-    require(
-        repo == management["github_owner"] + "/gptclaw"
-        and operation in {"plan", "apply", "observe"},
-        "unexpected owner or operation",
-    )
+    validate = initial_access.prepare if initial else prepare
+    require(pointer == validate(target, phase, request_id), "administrative target or request changed")
+    if initial:
+        initial_access.check_environment(repo)
+        name, root, config = initial_access.configuration(target, phase)
+        org = target["organization"]
+    else:
+        management = target["management"]
+        require(repo == management["github_owner"] + "/gptclaw", "unexpected owner")
+        org, name, root = management["organization"], target["workspace"], "bootstrap"
+        config = {
+            "management": management,
+            "bootstrap_request": {"phase": phase, "management_sha256": digest(management)},
+        }
     workspace = target["workspace_id"]
-    os.environ.update(HCP_ORG=management["organization"], HCP_WORKSPACE=target["workspace"])
+    os.environ.update(HCP_ORG=org, HCP_WORKSPACE=name)
     key = "bootstrap-" + request_id
-    current = release.inspect_workspace(remote, "bootstrap", workspace)
+
+    def inspect():
+        return release.inspect_workspace(
+            remote, root, workspace, initial=initial, empty=operation != "observe",
+            lock_run=rid if operation in {"apply", "observe"} else None,
+        )
+
+    current = inspect()
     matches = remote.lookup(workspace, key)
     if operation == "observe":
         require(len(matches) == 1 and (not rid or matches[0]["id"] == rid), "unknown operation")
         return release.observe(remote, release.safe_id(matches[0]["id"], "run"), workspace, key)
 
     release.current_main(repo)
-    payload, files = release.archive("bootstrap", {
-        "management": management,
-        "bootstrap_request": {"phase": phase, "management_sha256": digest(management)},
-    })
+    payload, files = release.archive(root, config, initial=initial)
     message = f"{key} {repo} {phase} {os.environ['GITHUB_SHA']} {digest(pointer)}"
     if operation == "plan":
         require(not rid and not matches, "reconcile existing request before retry")
         if current:
             previous = remote.api("/runs/" + release.safe_id(current, "run"))["data"]
             require(previous["attributes"]["status"] in TERMINAL, "outstanding operation")
+        if initial:
+            initial_access.check_window(target)
         rid = remote.submit(workspace, message, payload)
     else:
         release.safe_id(rid, "run")
@@ -118,11 +134,14 @@ def execute(remote, operation, request_id, rid):
         release.confirm_archive(remote, run, files)
         verify_plan(remote, run, phase)
         release.current_main(repo)
-        require(release.inspect_workspace(remote, "bootstrap", workspace) == rid, "workspace changed")
+        require(inspect() == rid, "workspace changed")
         latest = remote.api("/runs/" + rid)["data"]
         release.validate_run(latest, workspace, message, dt.datetime.now(dt.UTC))
         for field in ("plan", "configuration-version"):
             require(latest["relationships"][field] == run["relationships"][field], "plan changed")
+        if initial:
+            initial_access.check_environment(repo)
+            initial_access.check_window(target)
         remote.api("/runs/" + rid + "/actions/apply", {"comment": "Reviewed bootstrap " + request_id})
     print("HCP run", rid, flush=True)
     return release.observe(remote, rid, workspace, key)
@@ -130,10 +149,11 @@ def execute(remote, operation, request_id, rid):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--initial", action="store_true", help="Use only the initial HCP Free environment")
     commands = parser.add_subparsers(dest="operation", required=True)
     local = commands.add_parser("prepare")
     local.add_argument("path", type=Path)
-    local.add_argument("phase", choices=EXPECTED)
+    local.add_argument("phase", choices=[*EXPECTED, *initial_access.ADDITIONS])
     local.add_argument("request_id")
     for name in ("plan", "apply", "observe"):
         cmd = commands.add_parser(name)
@@ -141,10 +161,11 @@ def main():
         cmd.add_argument("run_id", nargs="?", default="")
     args = parser.parse_args()
     if args.operation == "prepare":
-        return prepare(read(args.path), args.phase, args.request_id)
-    token = os.environ.pop("HCP_TOKEN", "")
+        validate = initial_access.prepare if args.phase in initial_access.ADDITIONS else prepare
+        return validate(read(args.path), args.phase, args.request_id)
+    token = os.environ.pop("INITIAL_HCP_TOKEN" if args.initial else "HCP_TOKEN", "")
     require(token, "missing administrative phase credential")
-    return execute(release.Remote(token), args.operation, args.request_id, args.run_id)
+    return execute(release.Remote(token), args.operation, args.request_id, args.run_id, initial=args.initial)
 
 
 if __name__ == "__main__":

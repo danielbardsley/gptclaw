@@ -71,6 +71,23 @@ Use this profile only while the owner trusts every writer with that access.
 The existing reviewed profile remains available for teams and static sites.
 Do not silently switch existing enrollments or remove existing protections.
 
+### Initial trust on HCP Terraform Free
+
+For the [initial account setup](../../templates/production/v1/initial/README.md)
+only, the project owner permits one temporary HCP owner token in a dedicated
+GitHub environment restricted to the main branch. Free cannot delegate the
+required workspace permissions to separate teams. The exception covers
+first creation of foundation trust and an empty registry with an approved
+account budget. GitHub Actions initiates both remote Terraform plans and
+confirms each exact run. Do not use this credential for a product.
+
+The project owner creates the empty administrative workspace and connects
+temporary access. Verify any temporary provider inputs separately. Disable
+the path and revoke access after initial setup or on interruption. Preserve
+the existing HCP organization, development workspace and AWS identities.
+Operation beyond initial setup requires a separate scoped design and review.
+The first two runs cannot establish product isolation or launch a product.
+
 ## First demonstration
 
 In an authorized isolated staging environment, a tester signs in from outside

@@ -133,6 +133,14 @@ platform improvements out of this sequence.
   apply. Prove the AWS identity, HCP policy and sealed bindings. Reconcile
   live inventory and a repeat plan before enrollment. **PL-AC02, PL-AC03, PL-AC09**
 
+- [ ] **T05f** Exercise the [Free initial setup](../../templates/production/v1/initial/README.md).
+  Confirm the temporary exception, main-only environment, owner access
+  inventory, existing issuer and an empty administrative workspace.
+  Prove exact trust and account runs, AWS role restrictions, separate
+  state, budget delivery and credential removal. Record [evidence](acceptance.md#initial-account-on-hcp-terraform-free)
+  before extending the account to a project. T05e remains the independent
+  scoped-team path. **PL-AC02, PL-AC03, PL-AC09**
+
 ## Handover
 
 The [v1 source](../../templates/production/v1/README.md) covers the offline

@@ -148,6 +148,25 @@ inspect the actual issuer and effective grants, then measure plan and apply
 results privately. Do not use host credentials or infer authority from
 the presence of the workflow.
 
+## Initial account on HCP Terraform Free
+
+[Initial setup](../../templates/production/v1/initial/README.md) has offline
+evidence only. The pinned Terraform CLI passed formatting, backend-free
+initialization with read-only locks, validation and 13 mock plans across
+both new roots. Four additional synthetic checks on the packaged roots
+accepted matching inputs and rejected an overridden region for each.
+Nine administrative workflow tests passed, including owner dispatch,
+main-only environment rules, expiry, empty state, locked runs, configuration
+binding, unexpected changes and a lost apply response. The 30 existing
+launch kit tests passed separately.
+
+T05f remains open. The temporary exception is owned by the project owner
+and limited to first account setup on Free. Its deadline must be recorded
+before activation. Record the real workspace settings, resource headroom,
+administrative session scope, GitHub and HCP run IDs, actual IAM grants and
+denials, observed budget, expiry and verified credential removal privately.
+No provider operation, application access or acceptance follows from mocks.
+
 ## Evidence still required
 
 Every criterion remains open for the indicated trial or owner review.
