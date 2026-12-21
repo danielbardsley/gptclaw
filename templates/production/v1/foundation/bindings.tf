@@ -67,7 +67,7 @@ resource "aws_iam_role_policy" "database" {
 }
 
 # The approved credential issuer seals each team credential with its exact
-# GitHub environment public key. Only ciphertext reaches this provider.
+# GitHub environment or repository Actions public key. Only ciphertext reaches this provider.
 variable "sealed_phase_tokens" {
   type        = map(object({ key_id = string, ciphertext = string }))
   sensitive   = true
@@ -80,12 +80,40 @@ variable "sealed_phase_tokens" {
     error_message = "Provide one sealed binding per selected, enrolled phase."
   }
 }
+
+locals {
+  bound_phases = setintersection(nonsensitive(toset(keys(var.sealed_phase_tokens))), toset(keys(local.phases)))
+  operator_bindings = toset([for key in local.bound_phases : key
+    if contains(keys(local.sole_projects), local.phases[key].project)
+  ])
+}
+
 resource "github_actions_environment_secret" "phase" {
-  for_each        = nonsensitive(toset(keys(var.sealed_phase_tokens)))
+  for_each        = setsubtract(local.bound_phases, local.operator_bindings)
   repository      = local.phases[each.key].repository
   environment     = github_repository_environment.gate[each.key].environment
   secret_name     = "HCP_TOKEN"
   key_id          = var.sealed_phase_tokens[each.key].key_id
   value_encrypted = var.sealed_phase_tokens[each.key].ciphertext
   depends_on      = [github_repository_environment_deployment_policy.main, tfe_team_access.phase]
+}
+
+data "github_actions_public_key" "operator" {
+  for_each   = toset([for key in local.operator_bindings : local.phases[key].project])
+  repository = data.github_repository.project[each.key].name
+}
+
+resource "github_actions_secret" "operator" {
+  for_each        = local.operator_bindings
+  repository      = data.github_repository.project[local.phases[each.key].project].name
+  secret_name     = upper("${local.phases[each.key].environment}_${local.phases[each.key].phase}_HCP_TOKEN")
+  key_id          = var.sealed_phase_tokens[each.key].key_id
+  value_encrypted = var.sealed_phase_tokens[each.key].ciphertext
+  depends_on      = [github_actions_variable.operator, tfe_team_access.phase]
+  lifecycle {
+    precondition {
+      condition     = var.sealed_phase_tokens[each.key].key_id == data.github_actions_public_key.operator[local.phases[each.key].project].key_id
+      error_message = "Seal this credential to the registered project's current repository Actions key."
+    }
+  }
 }

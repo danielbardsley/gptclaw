@@ -1,29 +1,38 @@
 # One account foundation for independent projects
 
-Use one protected management repository and HCP workspace per approved
-account foundation. Manage the whole registry in that workspace. Adding
+Use a dedicated workflow and HCP workspace for each approved account
+foundation. Public GptClaw can host the workflow for this account. Manage
+the whole registry in that workspace. Adding
 a project changes the registry once and creates a new set of independent
 product targets. Existing products keep their own state and release schedules.
 
 ## Prerequisites
 
-Use the [administrative bootstrap](../bootstrap/README.md) to prepare the workspace and gates.
+Use the [administrative bootstrap](../bootstrap/README.md) to prepare the workspace and GitHub bindings.
 Require an existing authorized management path with evidence of Terraform
 creation from GitHub Actions. Verify the account, parent hosted zone, HCP
-organization, protected repository and GitHub owner. Confirm the trust
+organization, management repository and GitHub owner. Confirm the trust
 anchor can manage the selected scoped resources without modifying its own
 identity. The development host pipeline cannot bootstrap this root.
 
-Install the [kit](../README.md) using the management profile. Require protected
-main and separate `foundation-plan` and `foundation-apply` environments.
-Bind `HCP_ORG`, `HCP_WORKSPACE`, `HCP_WORKSPACE_ID`, `FOUNDATION_ACCOUNT`,
-`FOUNDATION_REGION` and the phase-specific protected `HCP_TOKEN` through
-that existing Terraform management path. Use API-driven remote execution
-with working directory `foundation`, Terraform 1.16.5 and auto-apply off.
+Install the [kit](../README.md) using the selected management profile.
+
+- For a [sole operator](../sole-operator.md), use the existing public
+  GptClaw [foundation workflow](../../../../.github/workflows/foundation.yml)
+  and [private records](../sole-operator.md#manage-the-foundation-from-public-gptclaw).
+  An existing private management repository can still use the owner
+  workflow. Review every writer and installed app before binding credentials.
+- For independent reviewers, require protected main and separate
+  `foundation-plan` and `foundation-apply` environments. Bind `HCP_ORG`,
+  `HCP_WORKSPACE`, `HCP_WORKSPACE_ID`, `FOUNDATION_ACCOUNT`,
+  `FOUNDATION_REGION` and phase-specific `HCP_TOKEN` through bootstrap.
+
+Use API-driven remote execution with working directory `foundation`,
+Terraform 1.16.5 and auto-apply off.
 Supply provider credentials from the approved management workspace with
 separate planning and applying rights. Check the providers in
-[versions.tf](versions.tf). Stop on missing provenance, unsupported environment
-protection, incompatible remote execution or unavailable credential issuance.
+[versions.tf](versions.tf). Stop on missing provenance, unsupported profile
+requirements, incompatible remote execution or unavailable credential issuance.
 
 ## Require plan policy before apply
 
@@ -56,10 +65,16 @@ requires separate investigation.
 
 ## Review an enrollment
 
-1. In `environments/foundation/config.json` put a single `registry` object
+For public GptClaw, prepare both records **outside Git** in a private
+directory. Commit only [the request ID and fingerprint](../sole-operator.md#manage-the-foundation-from-public-gptclaw).
+For an existing private management repository, use `environments/foundation/`
+inside that repository. Work from the kit root for the commands below.
+
+1. In `config.json` put a single `registry` object
    shaped like [the two-project fixture](tests/registry.json). Use immutable
    IDs of 3–12 lowercase letters or digits starting with a letter. Reserve one
-   repository per project, numeric independent reviewer IDs and a distinct
+   repository per project. Choose an owner ID or independent reviewer
+   IDs as described [below](#protect-the-enrolled-source). Reserve a distinct
    child DNS label and canonical `10.x.0.0/16` per environment. Include
    existing network reservations by covering every overlapping /16. Check
    existing delegations, TLS names and the derived `notify` sender namespace
@@ -78,25 +93,42 @@ requires separate investigation.
    matching `database_inputs["<project>-<environment>"]` through the existing
    protected secret service. See [database credentials](../product/README.md).
    Leave the generation at zero when omitted. Examples contain no credentials.
-4. In `environments/foundation/release.json` set exactly `version` (1),
-   `workspace`, `request_id`, `config_sha256`, `assets` and `replacements`.
-   Fingerprint the whole config with `python3 -B launch.py fingerprint
-   environments/foundation/config.json`. List all desired managed Terraform
+4. In `release.json` set exactly `version` (1), `workspace`, `request_id`,
+   `config_sha256`, `assets` and `replacements`. For `config_sha256` run
+   `python3 -B launch.py fingerprint /private/path/config.json` with the
+   actual config path. The public request fingerprint separately covers
+   both records plus `workspace_id`. List all desired managed Terraform
    addresses including indices in `assets` and every authorized destroy or
    replacement address in `replacements`. Include unchanged resources.
    For example, the project entry for alpha includes
    `tfe_workspace.app["alpha-staging"]` and
    `aws_iam_role.phase["alpha-staging-plan"]`. Reconcile the inventory with
    a protected plan. A correction requires a new commit and plan.
-5. Follow the kit's plan, review, apply and observe procedure for target
-   `foundation`. Check the specific neighboring projects before and after.
+5. Follow the kit's plan, review, apply and observe procedure for the
+   foundation. The public workflow fixes its target. Only the private
+   `launch.yml` needs `target=foundation`. Check neighboring projects
+   before and after.
    Require no unintended changes to their workspaces, identities, storage,
    DNS, active digests, health or data markers. Obtain a repeat no-change
    plan. Release only the new target's entry from `registrations` to that
-   product and verify its protected `REGISTRATION_SHA`.
+   product and verify its `REGISTRATION_SHA` value. For a sole operator
+   use the corresponding `STAGING_` or `PRODUCTION_` prefix.
 
 ## Protect the enrolled source
 
+Choose the profile per project. A [sole operator](../sole-operator.md) uses a
+private personal repository. Set `projects.<id>.operator_id` equal to
+`github_identity.owner_id` and supply `github_identity.repository_id`.
+Omit `reviewers` and `github_identity.required_checks`. Verify the exact
+build role subject
+`repo:OWNER@OWNER-ID/REPOSITORY@REPOSITORY-ID:ref:refs/heads/main`.
+This profile creates no branch rules or environments and requires no
+artifact attestations. Review the original build run and immutable digest.
+Leave existing projects' protections and workflow choices intact.
+
+### Reviewed profile
+
+Omit `operator_id` and supply numeric independent reviewer IDs.
 For an immutable [GitHub OIDC subject](https://docs.github.com/en/actions/reference/security/oidc),
 set the project's `github_identity` to the numeric repository and owner IDs
 and verify the effective claim format. The build role trusts exactly
@@ -114,8 +146,8 @@ review the existing protection independently. Do not replace an existing
 rule or commit this opt-in without owner approval. Verify plan support
 for [reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 and [artifact attestations](https://docs.github.com/en/code-security/getting-started/github-security-features)
-before committing the enrollment. A private repository requires Enterprise
-Cloud for this workflow. See the [synthetic enrollment](tests/enrolled-api.json).
+before committing the enrollment. For a private repository, this reviewed
+workflow's attestations require Enterprise Cloud. See the [synthetic enrollment](tests/enrolled-api.json).
 
 ## Review product permissions before enrollment
 
@@ -180,20 +212,22 @@ registry entry alone cannot retire protected resources.
 ## Connect the protected credentials
 
 [Workspace enrollment](workspaces.tf) creates distinct HCP plan and apply
-teams, OIDC roles and protected GitHub environments. The first enrollment
-creates the gates without credentials. For each gate, the existing authorized
-issuer must provision a scoped, expiring credential for its own HCP team
-through the reviewed management path. Seal it under that exact environment's
-GitHub public key. Require a separate reviewed foundation run for the
+teams and OIDC roles. First enroll without new credentials. For each phase,
+the existing authorized issuer must provision a scoped, expiring credential
+for its own HCP team through the reviewed management path. A sole operator
+uses the destination repository Actions public key and phase-specific
+[repository secrets](../sole-operator.md#enroll-the-owner-through-terraform).
+The reviewed profile uses each protected GitHub environment's public key
+and `HCP_TOKEN`. Require a separate reviewed foundation run for the
 [secret bindings](bindings.tf). The protected HCP input `sealed_phase_tokens`
 maps each `<project>-<environment>-<phase>` to `key_id` and `ciphertext`.
-Preserve current bindings for all other gates. The encrypted provider field
-keeps cleartext out of Terraform state. Never put even sealed values in the
-committed records or reports. Verify rotation, expiry and revocation.
+Preserve current bindings for all other phases and projects. The encrypted
+provider field keeps cleartext out of Terraform state. Never put even sealed
+values in the committed records or reports. Verify rotation, expiry and revocation.
 
 This kit does not supply the account's initial management trust or a token
 issuer. If the issuer cannot meet the Terraform creation and secret-handling
-contract, leave the gates unbound and block deployment. Prove the phase
+contract, leave the credentials unbound and block deployment. Prove the phase
 permissions support the required run, archive and plan checks without granting
 broad state access. Verify API denials across projects, HCP workspace data
 boundaries, tagging conditions, service-linked roles and the workload role

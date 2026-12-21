@@ -2,6 +2,7 @@
 # Retain the existing name-only form only for explicitly legacy repositories.
 locals {
   pinned_projects = { for k, p in var.registry.projects : k => p if p.github_identity != null }
+  sole_projects   = { for k, p in local.pinned_projects : k => p if p.operator_id != null }
   subject_repository = { for k, p in var.registry.projects : k => (
     p.github_identity == null ? "${var.registry.github_owner}/${p.repository}" :
     "${var.registry.github_owner}@${p.github_identity.owner_id}/${p.repository}@${p.github_identity.repository_id}"
@@ -17,16 +18,17 @@ data "github_repository" "project" {
       condition = (
         self.repo_id == each.value.github_identity.repository_id &&
         self.full_name == "${var.registry.github_owner}/${each.value.repository}" &&
-        self.default_branch == "main" && !self.archived && !self.fork
+        self.default_branch == "main" && !self.archived && !self.fork &&
+        (each.value.operator_id == null || self.visibility == "private")
       )
-      error_message = "Reconcile the registered project with its GitHub repository ID, owner and default branch."
+      error_message = "Reconcile the registered project with its GitHub repository ID, owner and default branch. A sole operator requires a private repository."
     }
   }
 }
 
 resource "github_branch_protection" "main" {
   for_each = { for k, p in local.pinned_projects : k => p
-    if length(p.github_identity.required_checks) > 0
+    if p.operator_id == null && length(p.github_identity.required_checks) > 0
   }
   repository_id                   = data.github_repository.project[each.key].node_id
   pattern                         = "main"

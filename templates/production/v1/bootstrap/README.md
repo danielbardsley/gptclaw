@@ -1,26 +1,38 @@
 # Prepare one account foundation
 
 The account operator adopts this root in an **existing independently
-authorized administrative Terraform pipeline**. It prepares the protected
-workspace and workflow environments for the [account foundation](../foundation/README.md).
-One foundation can enroll many separate product workspaces.
+authorized administrative Terraform pipeline**. It prepares the workspace
+and GitHub bindings for the [account foundation](../foundation/README.md).
+One foundation can enroll many separate product workspaces. The project
+owner may operate both paths using separate identities and state.
 
 ## Before the first plan
 
 - Verify the creation records for the administrative GitHub Actions
-  workflow, its protected main branch, remote HCP workspace and phase
+  workflow, its existing protections, remote HCP workspace and phase
   identities. Check its own exact-run approval and inventory controls.
   Preserve independent ownership of these identities, the HCP issuer and
   the existing policy grants. The Dev, foundation and product deployment
   roles cannot serve as the administrative path. If that path is absent,
   stop here and record the missing trust with the account operator.
-- Select a separate management repository with a protected `main` branch,
+- For [public GptClaw](../sole-operator.md#manage-the-foundation-from-public-gptclaw),
+  set `management.public_foundation = true` only for `gptclaw` repository
+  ID `1358399482` with both `operator_id` and `github_owner_id` set to
+  `8332832`. Omit `reviewers`. Inspect the dedicated
+  [foundation workflow](../../../../.github/workflows/foundation.yml) on
+  `main`, all writers and installed apps. No new repository is needed.
+  Keep development and product credentials separate from the foundation.
+- For an existing private management repository with a sole operator, leave
+  `public_foundation` off, set `management.operator_id` equal to
+  `management.github_owner_id` and omit `reviewers`. Verify the numeric
+  IDs, writers and [owner workflow](../workflows/operator-launch.yml).
+  Both sole-operator options use repository variables and secrets without
+  GitHub environments.
+- For the reviewed profile omit `operator_id`. Require protected `main`,
   independent reviewers and GitHub environment protection support. Adopt
-  the [management workflow](../workflows/launch.yml) and the foundation
-  files using the [kit](../README.md). Verify owner, numeric repository
-  ID, reviewer IDs and branch protections. Check for existing environment
-  policies, broader repository secrets and conflicting names before
-  allocating either gate.
+  the [reviewed workflow](../workflows/launch.yml) from the [kit](../README.md).
+  Verify owner, repository ID, reviewer IDs and branch protections. In both
+  profiles check for conflicting names, policies and broader credentials.
 - Verify an HCP organization with mandatory OPA support, remote execution,
   an authorized credential issuer and available names for the policy
   `gptclaw-foundation-v1`, the project and workspace
@@ -50,24 +62,38 @@ One foundation can enroll many separate product workspaces.
    `bootstrap`. A later foundation release uploads its own configuration.
    Pass the selected [management inputs](management.tf) using the shape
    of the [synthetic test fixture](tests/management.json). Omit
-   `sealed_phase_tokens`. Review the GitHub-initiated HCP plan, confirm
+   `sealed_phase_tokens` and `sealed_foundation_records`. Review the
+   GitHub-initiated HCP plan, confirm
    its exact ID through the protected administrative workflow and observe
    the resulting inventory.
-2. Confirm the [workspace and mandatory policy](workspace.tf), main-only
-   [environment protections](gates.tf), distinct AWS role subjects and
+2. Confirm the [workspace and mandatory policy](workspace.tf), selected
+   [GitHub bindings](gates.tf), distinct AWS role subjects and
    HCP team access. Confirm no state sharing, policy override, direct
    VCS execution, auto-apply or inherited team privilege. Verify the
    issuer can create expiring team credentials via the approved
-   Terraform path. Seal each under the current public key for its own
-   GitHub environment. In the protected administrative HCP input
+   Terraform path. Seal each under the current repository Actions public
+   key for a sole operator or its own environment key in the reviewed
+   profile. In the protected administrative HCP input
    `sealed_phase_tokens` supply both `plan` and `apply`, each with
    `key_id` and `ciphertext`. Keep even ciphertext out of Git and reports.
-   Review a second plan limited to the two `HCP_TOKEN` environment secrets.
+   Review a second plan limited to `FOUNDATION_PLAN_HCP_TOKEN` and
+   `FOUNDATION_APPLY_HCP_TOKEN` repository secrets for a sole operator
+   or the two `HCP_TOKEN` environment secrets for independent reviewers.
    Approve and observe that run separately. A missing issuer, unknown
-   gate or changed key blocks binding.
+   target or changed key blocks binding.
 
-Use the [foundation workflow](../workflows/launch.yml) for a harmless
-plan and a deliberately denied one. Check the mandatory policy result,
+For public GptClaw verify `PUBLIC_FOUNDATION=true` and the pinned
+`FOUNDATION_TARGET_SHA`. The individual account, region and HCP target
+variables belong only in private management repositories. Before each new
+request, follow the [private record procedure](../sole-operator.md#manage-the-foundation-from-public-gptclaw).
+The approved issuer seals `release`, `config` and `workspace_id` together
+under the current repository Actions public key. Bind `FOUNDATION_RECORDS` using
+`sealed_foundation_records` with `key_id` and `ciphertext` in a separate
+administrative Terraform run. Preserve both phase credentials. Finish or
+reconcile the outstanding request before rotating its record.
+
+During authorized verification, use the selected foundation workflow for
+a harmless plan and a deliberately denied one. Check the mandatory policy result,
 cross-phase denials, credential expiry and inventory, then confirm a
 repeat no-change plan before [enrollment](../foundation/README.md#review-an-enrollment).
 Record sanitized revisions, workflow and HCP run IDs, target identity,

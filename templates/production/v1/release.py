@@ -223,8 +223,8 @@ def verify_policy(remote, run, root):
     )
 
 
-def verify_product(plan, record, config, reg_sha, now):
-    check(record, now)
+def verify_product(plan, record, config, reg_sha, now, *, single_operator=False):
+    check(record, now, single_operator=single_operator)
     require(
         set(config) <= {"registration", "release", "migration", "database"},
         "unknown or secret input",
@@ -500,19 +500,33 @@ def observe(remote, rid, workspace, key):
 
 def execute(remote, operation, target, request_id, rid):
     repo = os.environ["GITHUB_REPOSITORY"]
-    require(
-        os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
-        and os.environ["GITHUB_REF"] == "refs/heads/main"
-        and os.environ["GITHUB_WORKFLOW_REF"] == repo + "/" + WORKFLOW + "@refs/heads/main"
-        and os.environ["GITHUB_REF_PROTECTED"] == "true",
-        "protected main workflow required",
-    )
+    profile = os.environ.get("RELEASE_PROFILE")
+    public_foundation = profile == "gptclaw-foundation"
+    single_operator = profile == "single-operator" or public_foundation
+    if single_operator:
+        import sole_operator
+
+        if public_foundation:
+            require(target == "foundation", "public foundation cannot deploy a product")
+            raw = os.environ.pop("FOUNDATION_RECORDS", "")
+        sole_operator.verify_dispatch(repo, public_foundation=public_foundation)
+    else:
+        require(
+            os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+            and os.environ["GITHUB_REF"] == "refs/heads/main"
+            and os.environ["GITHUB_WORKFLOW_REF"] == repo + "/" + WORKFLOW + "@refs/heads/main"
+            and os.environ["GITHUB_REF_PROTECTED"] == "true",
+            "protected main workflow required",
+        )
     require(
         target in ("staging", "production", "foundation")
         and re.fullmatch(r"[a-z0-9][a-z0-9-]{7,63}", request_id),
         "invalid dispatch arguments",
     )
     root = "foundation" if target == "foundation" else "product"
+    directory = Path("environments") / target
+    if public_foundation:
+        record, config = sole_operator.foundation_records(directory, request_id, raw)
     workspace = safe_id(os.environ["HCP_WORKSPACE_ID"], "ws")
     key = f"launch-{request_id}"
     current = inspect_workspace(remote, root, workspace)
@@ -522,8 +536,8 @@ def execute(remote, operation, target, request_id, rid):
         return observe(remote, safe_id(matches[0]["id"], "run"), workspace, key)
     current_main(repo)
     require(os.environ["GITHUB_RUN_ATTEMPT"] == "1", "reconcile before retry")
-    directory = Path("environments") / target
-    record, config = (read(directory / f"{name}.json") for name in ("release", "config"))
+    if not public_foundation:
+        record, config = (read(directory / f"{name}.json") for name in ("release", "config"))
     require(
         record["request_id"] == request_id
         and record["workspace"] == os.environ["HCP_WORKSPACE"]
@@ -536,9 +550,14 @@ def execute(remote, operation, target, request_id, rid):
         static = config["release"]["ingress"] == "static"
         assess(plan, Path("product/public" if static else "pilot"))
         verify_product(
-            plan, record, config, os.environ["REGISTRATION_SHA"], dt.datetime.now(dt.UTC)
+            plan, record, config, os.environ["REGISTRATION_SHA"], dt.datetime.now(dt.UTC),
+            single_operator=single_operator,
         )
-        verify_attestation(directory, record, config, repo)
+        if single_operator:
+            require(not static, "the sole operator build template is for containers")
+            sole_operator.verify_build(directory, record, config, repo, "pilot")
+        else:
+            verify_attestation(directory, record, config, repo)
         expected = addresses(plan)
     else:
         exact(record, "version workspace request_id config_sha256 assets replacements")

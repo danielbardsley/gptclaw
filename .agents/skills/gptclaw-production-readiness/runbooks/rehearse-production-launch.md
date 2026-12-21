@@ -56,24 +56,27 @@ requires its own approval.
 
 ## Build and hand off the v1 container
 
-The foundation provisions the protected `build` environment, OIDC role and
-immutable, scanning-enabled `build/<project>` ECR repository. Verify its
-`BUILD_ROLE`, `AWS_REGION` and `REGISTRY` bindings match the registration.
-Confirm GitHub provenance support before dispatch. For a private repository
-the selected attestation action requires GitHub Enterprise Cloud. If missing,
-stop and review an alternative attestation provider.
+The foundation provisions the OIDC role and immutable, scanning-enabled
+`build/<project>` ECR repository. Verify the `BUILD_ROLE`, `AWS_REGION`
+and `REGISTRY` bindings. Match `.github/workflows/build.yml` to the
+[enrolled profile](manage-production-projects.md).
 
-The build operator manually dispatches the adopted `.github/workflows/build.yml`
-at the reviewed protected `main` revision once. Keep the run ID. Verification
-uses `./pilot/verify.sh docker` without cloud privileges. Only the subsequent
-build job uses the protected build environment. Each job has a 30-minute
-limit. The build publishes only to the isolated registry tagged with the
-full source commit. Production has pull-only access.
+- **Reviewed** requires protected `main`, a protected `build` environment
+  and both image and manifest attestations. Confirm attestation support
+  before dispatch. Missing support blocks this profile.
+- **Sole operator** uses `workflows/operator-build.yml` and repository
+  variables. The registered owner dispatches on current private `main`.
+  Verify `build_run`, `repository_id`, `operator_id` and `owner_id` in the
+  manifest against the original successful run and enrollment. Match the
+  recorded digest in the build job. Preserve access to run and job metadata
+  for promotion and rollback. Missing metadata or reruns block verification.
 
-Check the job summary for the immutable digest and both attestations.
+Dispatch once and keep the run ID. The pilot runs `./pilot/verify.sh docker`
+without cloud privileges. Only the build job pushes to the isolated registry,
+tagged with the full source commit. Production has pull-only access.
 Incomplete scans or high or critical findings block candidate publication.
 If a tag exists or a response was lost, reconcile that run and scan. Never
-retag, rebuild or trust an unattested upload.
+retag or rebuild the candidate.
 
 Download only `candidate.json` from the successful run's
 `candidate-<source commit>` artifact within 14 days. Confirm `source`,
@@ -83,4 +86,4 @@ release commit. Include the exact file bytes under `environments/staging/` and l
 `environments/production/` in their respective reviewed changes. Keep the
 original source commit distinct from the later release configuration commit.
 The launch workflow must verify the manifest's provenance against the product
-repository, protected source and build workflow before plan and apply.
+repository, source and build workflow before plan and apply.

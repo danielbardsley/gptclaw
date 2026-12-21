@@ -276,12 +276,12 @@ def inventory(plan, observed=None):
     return {"status": "reconciled", "instances": len(seen)}
 
 
-def check(record, now=None):
+def check(record, now=None, *, single_operator=False):
     exact(
         record,
         "version project environment workspace account_id request_id source digest "
         "plan_sha256 config_sha256 evidence recovery history stage effects replacements "
-        "health gates operation",
+        "health operation" + ("" if single_operator else " gates"),
     )
     target(record)
     require(
@@ -319,7 +319,9 @@ def check(record, now=None):
     else:
         require(artifact(old["artifact"]), "prior digest required")
     proof = record["evidence"]
-    exact(proof, "build attestation tests scan rehearsal")
+    exact(proof, "build tests scan rehearsal" + ("" if single_operator else " attestation"))
+    if single_operator:
+        require(isinstance(proof["build"], str) and re.fullmatch("[1-9][0-9]*", proof["build"]), "expected build run ID")
     require(all(text(v) for k, v in proof.items() if k != "rehearsal"), "missing evidence")
     if record["stage"] == "rehearse":
         require(record["environment"] == "staging", "rehearsal must be isolated")
@@ -335,12 +337,11 @@ def check(record, now=None):
         and (old["database"] != "retained" or text(rec["backup"])),
         "missing recovery safeguards",
     )
-    gates = record["gates"]
-    exact(gates, "security privacy cost capacity recovery alerts")
-    require(
-        all(v is True for v in gates.values()) and text(record["health"]),
-        "launch checks incomplete",
-    )
+    require(text(record["health"]), "missing health observation")
+    if not single_operator:
+        gates = record["gates"]
+        exact(gates, "security privacy cost capacity recovery alerts")
+        require(all(v is True for v in gates.values()), "launch checks incomplete")
     require(
         isinstance(record["effects"], list)
         and "infrastructure" in record["effects"]
@@ -363,6 +364,8 @@ def main():
         cmd.add_argument("path", type=Path)
         if action == "assess":
             cmd.add_argument("--source", type=Path, required=True)
+        if action == "check":
+            cmd.add_argument("--single-operator", action="store_true")
         if action == "inventory":
             cmd.add_argument("--observed", type=Path)
     args = parser.parse_args()
@@ -375,7 +378,7 @@ def main():
         return assess(item, args.source)
     if args.command == "inventory":
         return inventory(item, read(args.observed) if args.observed else None)
-    return check(item)
+    return check(item, single_operator=args.single_operator)
 
 
 if __name__ == "__main__":

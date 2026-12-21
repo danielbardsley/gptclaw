@@ -4,9 +4,11 @@ Use this as a sanitized handover alongside the product's validated release
 inputs. Omit inapplicable items with a reason. Label missing evidence unknown.
 
 - **Scope** — observation time and timezone, owner, operation, requested
-  effects, product, repository, source, contract and launch-plan revisions.
+  effects, product, repository, enrolled profile, source, contract and
+  launch-plan revisions.
 - **Candidate** — version, immutable digests, provenance, tests, scans,
-  release notes and rehearsal evidence for these bytes.
+  original build run or attestations per profile, release notes and
+  rehearsal evidence for these bytes.
 - **Target** — account, region, environment, workspace, workflow, configuration
   revision and digest, migration fingerprint, schema and observed data state.
 - **Baseline** — prior immutable artifacts or fresh evidence of empty history,

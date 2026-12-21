@@ -1,5 +1,5 @@
 {
-  "repository": "dogstats",
+  "repository": "alphaapi",
   "reviewers": [
     10000
   ],
@@ -22,7 +22,7 @@
       }
     },
     "production": {
-      "domain": "dogs",
+      "domain": "api",
       "cidr": "10.3.0.0/16",
       "database_profile": "application",
       "regional_task_metadata": true,

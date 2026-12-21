@@ -15,8 +15,9 @@ variable "registry" {
     capacity           = map(number)
     retired            = set(string)
     projects = map(object({
-      repository = string
-      reviewers  = set(number)
+      repository  = string
+      reviewers   = optional(set(number), [])
+      operator_id = optional(number)
       github_identity = optional(object({
         owner_id        = number
         repository_id   = number
@@ -58,7 +59,6 @@ variable "registry" {
           alltrue([for n in [p.github_identity.owner_id, p.github_identity.repository_id] : n > 0 && floor(n) == n]) &&
           alltrue([for check in p.github_identity.required_checks : length(trimspace(check)) > 0])
         )) &&
-        length(p.reviewers) > 0 && length(p.reviewers) <= 6 &&
         length(p.environments) > 0 &&
         alltrue([for env, v in p.environments :
           contains(["staging", "production"], env) &&
@@ -72,7 +72,18 @@ variable "registry" {
         ])
       )
     ])
-    error_message = "Invalid project, repository, reviewers, environment, network, quota or database profile. Use application only for an enrolled database."
+    error_message = "Invalid project, repository, environment, network, quota or database profile. Use application only for an enrolled database."
+  }
+  validation {
+    condition = alltrue([for p in values(var.registry.projects) :
+      p.operator_id == null ? length(p.reviewers) > 0 && length(p.reviewers) <= 6 : (
+        length(p.reviewers) == 0 &&
+        p.operator_id > 0 && floor(p.operator_id) == p.operator_id &&
+        try(p.operator_id == p.github_identity.owner_id && length(p.github_identity.required_checks) == 0, false) &&
+        alltrue([for env in values(p.environments) : !env.static])
+      )
+    ])
+    error_message = "Choose one to six reviewers or a sole operator whose numeric ID matches the pinned GitHub owner. The sole operator profile excludes static sites and required_checks."
   }
 }
 

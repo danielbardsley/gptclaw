@@ -31,7 +31,7 @@ platform improvements out of this sequence.
   Test preservation of local edits, blocked operations, resumption and
   missing prerequisites in independent offline scenarios. Fresh client
   discovery remains with T11. **PL-AC01, PL-AC07, PL-AC08**
-- [ ] **T05** Supply reusable product Terraform roots and protected GitHub
+- [ ] **T05** Supply reusable product Terraform roots and authorized GitHub
   Actions workflows. Cover the account registry, isolated project workspaces,
   delegated access, capacity allocations, HCP plan and apply roles,
   immutable builds and promotion, reviewed run identity, drift and inventory.
@@ -105,10 +105,31 @@ platform improvements out of this sequence.
   Issuer authorization, effective IAM access, live isolation and
   enrollment remain open under T05. **PL-AC02, PL-AC03, PL-AC09**
 
+- [ ] **T05c** Exercise [private sole-operator enrollment](../../templates/production/v1/sole-operator.md)
+  separately for management and for a container project beside a reviewed
+  neighbor. Verify the private repository, owner, current main, original
+  build and exact HCP run. Reject mismatched identities, conflicting
+  settings within an entry, stale runs and changed candidates. Confirm the
+  owner can plan and apply without GitHub environment reviews, required
+  checks or attestations.
+  Verify that the credential issuer, mandatory policy, phase separation
+  and independent workspace state still work on the authorized target.
+  Record [offline and live evidence](acceptance.md#private-sole-operator-profile)
+  separately. **PL-AC02, PL-AC03, PL-AC07, PL-AC09**
+
+- [ ] **T05d** Verify [the public GptClaw foundation](../../templates/production/v1/sole-operator.md#manage-the-foundation-from-public-gptclaw)
+  with the original repository and owner IDs and the fixed foundation
+  target. Exercise mismatched or missing records, target changes and
+  wrong visibility. Confirm the public request contains only an opaque ID
+  and fingerprint. Verify absence of private inputs in logs, binding
+  rotation after reconciliation, separate Dev identities and no product
+  dispatch from public GptClaw. Record [live evidence](acceptance.md#public-gptclaw-foundation)
+  only during authorized verification. **PL-AC02, PL-AC03, PL-AC09**
+
 ## Handover
 
 The [v1 source](../../templates/production/v1/README.md) covers the offline
-work for T05–T07, including a portable pilot, IAM declarations, protected
+work for T05–T07, including a portable pilot, IAM declarations,
 workflow templates, HCP policy and mock tests. Live permissions, pilot
 repository adoption, controlled delivery and restore still need a selected
 target. T08–T12 remain open. Defer additional

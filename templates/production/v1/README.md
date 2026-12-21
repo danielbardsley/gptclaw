@@ -4,9 +4,21 @@ Use this pattern to build a new public deployment from reviewed application
 source. The EC2 development instance, preview address, volumes, credentials and
 captured messages stay private. Every production asset, including DNS, service
 revisions, static objects, jobs and recovery targets, goes through committed
-Terraform → protected GitHub Actions → HCP Terraform → the provider.
+Terraform → GitHub Actions → HCP Terraform → the provider.
 
 ## Where to start
+
+One trusted operator can [manage the account foundation from public GptClaw](sole-operator.md#manage-the-foundation-from-public-gptclaw)
+using [`foundation.yml`](../../../.github/workflows/foundation.yml).
+Keep product repositories private. The only public request record is
+an opaque ID and fingerprint. Private foundation inputs are sealed and
+bound through administrative Terraform. No new repository is needed.
+The [sole-operator procedure](sole-operator.md) specifies the credentials,
+build evidence and release record. It needs no GitHub environment reviews,
+required checks, signing or artifact attestations. Every writer must be trusted with deployment
+credentials. Both profiles use the same remote Terraform and policy path.
+
+The following table lists the **reviewed profile** for independent reviewers.
 
 | Owner | Adopt from the same reviewed kit revision |
 |---|---|
@@ -20,9 +32,10 @@ Use a reviewed Git tree export of tracked files, including the provider lock
 files and executable modes. Keep paths relative to this directory at the
 adopting repository root. Install the release template at
 `.github/workflows/launch.yml` and the selected build at
-`.github/workflows/build.yml`. In GptClaw these files are inert. Protect
-`main`, workflow and Terraform review, required product checks and environments
-before any dispatch. Keep foundation credentials exclusively in the management
+`.github/workflows/build.yml`. These templates remain inert in GptClaw.
+The separate public workflow can run only the foundation. For the reviewed
+profile protect `main`, workflow and Terraform review, required product checks
+and environments before any dispatch. Keep foundation credentials exclusively in the management
 repository. Each project uses a distinct repository and a workspace per target.
 Check support for [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 and independent environment reviewers on the selected repository plan.
@@ -34,6 +47,9 @@ This copies guidance only. The readiness skill ships six runbooks. Start with
 assessment and use release promotion for an authorized product operation.
 
 ## Exercise the records offline
+
+The commands below use the reviewed profile. For a sole operator, use
+[`check --single-operator` and the corresponding record](sole-operator.md#prepare-a-container-release).
 
 From this directory with Python 3.12, run the synthetic examples.
 
@@ -63,15 +79,15 @@ Remove findings or explain each retained use with its exact hash and owner.
    Fill in the [product inputs](product/variables.tf) with explicit `traffic`
    and `mail`. Keep secrets out of all records. Confirm a reviewed services
    and cost allocation with the foundation operator.
-2. Adapt the pilot, contract, routes and tests together. The build workflow
-   verifies the committed application, scans its immutable build-registry
-   image and attests both image and manifest. For a static site commit
+2. Adapt the pilot, contract, routes and tests together. Both container
+   profiles verify the application and scan the immutable registry image.
+   The reviewed profile also requires branch checks and attests image and
+   manifest. For a static site use the reviewed profile and commit
    `static-files.json` at the root. Its workflow checks every entry against
-   the tree and attests the manifest. Include the product's actual quality
-   and security checks as required branch gates. Reserve the first build for
-   a protected, reviewed source commit.
-3. Copy the exact signed `candidate.json` bytes from the successful build
-   into the target directory without reformatting. Review the attestation,
+   the tree and attests the manifest.
+3. Copy the exact `candidate.json` bytes from the successful build into
+   the target directory without reformatting. Verify the original build run
+   for a sole operator or the attestations for the reviewed profile. Check
    source SHA, tests and digest. Use the same manifest for staging and
    production. Container slots take the digest. A static release takes the
    same map under `release.static_files`. Any source tree change requires a
@@ -97,18 +113,20 @@ Remove findings or explain each retained use with its exact hash and owner.
 
 ## Dispatch and observe
 
-Only the adopted workflow can run the remote adapter. Provide `target`,
-`operation` and the reviewed `request_id` of 8–64 lowercase letters, digits
-or hyphens, starting with a letter or digit. Use a new ID for each new plan.
+Provide `operation` and the reviewed `request_id` of 8–64 lowercase letters,
+digits or hyphens, starting with a letter or digit. Use a fresh opaque ID for
+each new plan. For GptClaw's [foundation workflow](sole-operator.md#manage-the-foundation-from-public-gptclaw)
+omit `target`. For `launch.yml` provide `target` as well.
 
 - **Plan** with no `run_id`. Capture GitHub and HCP run IDs. Review the
   refresh, complete inventory, security boundaries, cost, active digest,
   drift, replacements, public effects and recovery in the protected system.
   The HCP configuration contains only root declarations, the lock file,
-  the foundation policy when applicable, public inputs, the review contract
+  the foundation policy when applicable, non-secret inputs, the review contract
   and declared public bytes. No state or saved plans enter Git.
-- **Apply** with the exact reviewed `run_id` and the same request and protected
-  commit. Confirm the independent environment review names those inputs.
+- **Apply** with the exact reviewed HCP `run_id`, request and current main
+  commit. The sole operator dispatches this step personally. In the reviewed
+  profile confirm the independent environment review names those inputs.
   The adapter checks current main, the downloaded configuration, the mandatory
   HCP policy outcome and the current run again before confirmation. Product history
   and the run must each be at most one hour old. Reconcile and discard an

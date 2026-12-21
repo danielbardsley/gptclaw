@@ -51,3 +51,7 @@ __pycache__/
 **/.cache/
 **/coverage/
 **/.coverage
+
+# Only the opaque foundation request belongs in this public repository.
+/templates/production/v1/environments/foundation/*
+!/templates/production/v1/environments/foundation/request.json
