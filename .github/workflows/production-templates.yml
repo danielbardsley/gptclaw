@@ -1,10 +1,10 @@
 name: Production template checks
 on:
   pull_request:
-    paths: ['templates/production/**', '.github/workflows/production-templates.yml', '.github/workflows/foundation.yml', '.github/workflows/foundation-bootstrap.yml', 'scripts/tests/test_production_*.py']
+    paths: ['templates/production/**', '.github/workflows/production-templates.yml', '.github/workflows/foundation.yml', '.github/workflows/foundation-bootstrap.yml', 'scripts/tests/test_production_*.py', '.github/workflows/enrolment-publish.yml', '.github/workflows/foundation-registration.yml', 'scripts/test-enrolment-aliases.py']
   push:
     branches: [main]
-    paths: ['templates/production/**', '.github/workflows/production-templates.yml', '.github/workflows/foundation.yml', '.github/workflows/foundation-bootstrap.yml', 'scripts/tests/test_production_*.py']
+    paths: ['templates/production/**', '.github/workflows/production-templates.yml', '.github/workflows/foundation.yml', '.github/workflows/foundation-bootstrap.yml', 'scripts/tests/test_production_*.py', '.github/workflows/enrolment-publish.yml', '.github/workflows/foundation-registration.yml', 'scripts/test-enrolment-aliases.py']
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        root: [bootstrap, initial, initial/foundation, foundation, product]
+        root: [bootstrap, initial, initial/foundation, foundation, product, enrolment/bootstrap, enrolment/foundation, enrolment/inert, enrolment/product]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -32,6 +32,9 @@ jobs:
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform test
+      - name: Check two statically isolated repository providers
+        if: matrix.root == 'enrolment/bootstrap'
+        run: python3 -B "$GITHUB_WORKSPACE/scripts/test-enrolment-aliases.py"
   reference:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

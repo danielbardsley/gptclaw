@@ -369,10 +369,13 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
   [Launch kit](../templates/production/v1/README.md) ·
   [Verification and open trials](054-production-launch/acceptance.md)
 
-- **055 — Ongoing deployment access and first production project (Draft):**
+- **055 — Ongoing deployment access and first production project (implementation in review):**
   [Specification](055-project-enrolment/spec.md) ·
   [Technical design](055-project-enrolment/technical-design.md) ·
-  [Tasks](055-project-enrolment/tasks.md)
+  [Tasks](055-project-enrolment/tasks.md) ·
+  [Registration](../runbooks/register-production-project.md) ·
+  [Deployment](../runbooks/deploy-enrolled-project.md) ·
+  [Evidence](055-project-enrolment/acceptance.md)
 
 ## Android application evidence
 

@@ -1,0 +1,14 @@
+name: Deploy
+on:
+  push:
+    branches: ['release/production']
+
+permissions:
+  contents: read
+  checks: read
+  statuses: read
+  id-token: write
+
+jobs:
+  deploy:
+    uses: OWNER/REPOSITORY/.github/workflows/enrolment-publish.yml@0000000000000000000000000000000000000000

@@ -1,15 +1,15 @@
 # SPEC-055 · Ongoing deployment access and first production project
 
-**Draft · 21 December 2026 · Project owner** · [PRD-013](../platform/features.md#16-production-promotion) · [Design](technical-design.md) · [Tasks](tasks.md)
+**Implementation in review · 21 December 2026 · Project owner** · [PRD-013](../platform/features.md#16-production-promotion) · [Design](technical-design.md) · [Tasks](tasks.md)
 
 ## When this milestone is done
 
-Register a private application once. From then on the project owner selects
-**Deploy** on the product's current `main`. GitHub Actions publishes a
-reviewed revision to a dedicated release branch. HCP Terraform Free follows
-that branch, plans and applies in the application's own workspace. The
-owner receives the result without signing in to AWS or HCP, copying a run
-ID, handling tokens or confirming a second time.
+Register a private application once. A push to `release/production` in that
+repository starts GitHub Actions. Actions writes the minimal Terraform
+configuration to `terraform/production`. HCP Terraform Free follows that
+branch and automatically plans and applies in the project's own workspace.
+The project owner pushes once. There is no second confirmation, token
+handling, run ID transfer or AWS or HCP sign-in for a routine deployment.
 
 Prove this twice after removing setup access. A final plan must show no
 drift. Dev must still work, and neither the product nor its credentials
@@ -34,8 +34,8 @@ also assumes services and HCP permissions that were never installed.
   AWS account, HCP organisation and single operator. All provisioning,
   changes, repair and removal follow **committed Terraform → GitHub Actions
   → remote HCP Terraform → AWS**. The operator can review and apply their
-  own plan. Preserve existing protections. Add a write restriction for the
-  release branch only. No additional reviewer, status check or attestation.
+  own plan. Preserve existing protections.
+  No new branch rules, second reviewer, paid plan or attestation.
 - Enrol **production only**. Reserve capacity and names for future targets
   without creating staging. Prepare an empty immutable build registry,
   build identity, independent deployment roles, workspace and private
@@ -43,26 +43,27 @@ also assumes services and HCP permissions that were never installed.
   networks, public endpoints, databases, email and release to later work.
   The application release still has to meet its own rehearsal requirements.
 - Manual setup belongs at registration and privilege changes only. Credential
-  rotation is maintenance. A direct push, including one by the project
-  owner, must be rejected before enabling product AWS writes. If the
-  private repository lacks enforceable [branch rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets),
-  report the GitHub Pro prerequisite. Do not upgrade or grant exceptions.
+  rotation is maintenance. The sole project owner controls both branches.
+  Direct writes to the generated branch can trigger an HCP apply within
+  the project's AWS grants, bypassing Actions. The owner accepts this risk
+  and reserves that branch for automation by convention. Reassess this
+  decision before adding writers, integrations or permissions.
 - This applies the selected GitHub integration only to the new product
   workspace. Account workspaces keep manual confirmation of the exact
   HCP run. Auto-apply is limited to the approved product configuration.
   A new service, permission, exposure or destructive operation needs its
   own reviewed scope.
-- The owner selected HCP Free and a release branch written by Actions.
-  Detailed permissions, costs and live changes remain proposals. Review
-  of this draft, implementation, live changes and acceptance are separate.
-  Earlier one-time access has ended. Never reactivate it for this work.
+- Implementation is authorised. Live enrolment, costs and acceptance
+  remain separate. Previous temporary access has ended. Use a new
+  authorised window for [registration](../../runbooks/register-production-project.md).
+  After activation use the [push procedure](../../runbooks/deploy-enrolled-project.md).
 
 ## Requirements and evidence
 
 | Requirement | Required behaviour | Acceptance criterion |
 |---|---|---|
 | EN-01 · Preserve the baseline | Reconcile the 14 administrative and two account resources with their existing state and verified identities. Keep prior access closed. | **EN-AC01** · Fresh plans for both existing workspaces have zero additions, changes, removals, replacements, imports and drift. Record operator evidence for the actual roles, budget, closed access and Dev baseline. |
-| EN-02 · Control ongoing access | Separate infrequent administration from repeat project use. Bind the owner, repository, revision, approved inputs, workspace, role and phase. Keep production credentials away from Dev, public records and unrelated jobs. | **EN-AC02** · Observe the expected AWS principals in plan and apply. Test direct pushes, an unrelated workflow and automatic success and failure reporting before activation. Wrong actor, ref, target, archive, run, phase, expired access or changed main at publication fails before a write. Private-project jobs never receive organisation-wide authority. Verify closure after success and interruption. |
+| EN-02 · Control ongoing access | Separate infrequent administration from repeat project use. Bind the owner, repository, revision, approved inputs, workspace, role and phase. Keep production credentials away from Dev, public records and unrelated jobs. | **EN-AC02** · Observe the expected AWS principals in plan and apply. Prove an owner push starts Actions and automatic HCP processing. Verify failure reporting before activation. The publisher refuses an unrelated workflow, wrong ref or changed source. Account actions refuse expired access, a changed control revision or mismatched archive, workspace, phase or run. Private-project jobs never receive organisation-wide authority. Verify closure after success and interruption. |
 | EN-03 · Enrol one project | Reserve the production identifier, repository, network range, DNS name, quota and cost allocation. Establish separate build and deployment access and private state. | **EN-AC03** · Reconcile every approved address against live IDs and run receipts. Verify the private repository's identity, registry, access, bindings and disabled application launch path. A second synthetic project adds only its own allocations. Reject collisions, retired IDs and excess capacity. |
 | EN-04 · Exercise the path twice | Use the same reviewed mechanism for first creation and the later in-place change. No repeat AWS bootstrap or owner token in a product. | **EN-AC04** · Record closed setup access, first successful deployment, second run changing only the tag, unchanged resource identity, and clean follow-up plans for all three states. No candidate or synthetic rehearsal evidence may be passed off as a release. |
 | EN-05 · Contain failure | Preserve isolation, data and Dev availability. Recover an interrupted confirmation without duplicating it. | **EN-AC05** · Show actual denied access with safe read-only checks, negative policy tests for unsafe writes, an unchanged Dev marker before and after, and one recovered missing receipt. Reconcile state, permissions and residual cost after a stopped operation. |

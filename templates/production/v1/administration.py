@@ -74,10 +74,10 @@ def verify_plan(remote, run, phase):
 
 
 def execute(remote, operation, request_id, rid, *, initial=False):
+    release.check_operation(operation, rid)
     raw = os.environ.pop("INITIAL_TARGET" if initial else "BOOTSTRAP_TARGET", "")
     repo = os.environ["GITHUB_REPOSITORY"]
     sole_operator.verify_dispatch(repo, public_foundation=True, bootstrap=True)
-    require(operation in {"plan", "apply", "observe"}, "unexpected operation")
     require(raw and len(raw.encode()) <= 32768, "missing administrative target")
     target = json.loads(raw, object_pairs_hook=unique)
     pointer = read(POINTER)
@@ -106,12 +106,13 @@ def execute(remote, operation, request_id, rid, *, initial=False):
             lock_run=rid if operation in {"apply", "observe"} else None,
         )
 
+    if operation == "observe":
+        rid = release.observation_id(remote, workspace, key, rid)
+        inspect()
+        return release.observe(remote, rid, workspace, key)
+
     current = inspect()
     matches = remote.lookup(workspace, key)
-    if operation == "observe":
-        require(len(matches) == 1 and (not rid or matches[0]["id"] == rid), "unknown operation")
-        return release.observe(remote, release.safe_id(matches[0]["id"], "run"), workspace, key)
-
     release.current_main(repo)
     payload, files = release.archive(root, config, initial=initial)
     message = f"{key} {repo} {phase} {os.environ['GITHUB_SHA']} {digest(pointer)}"
@@ -137,6 +138,7 @@ def execute(remote, operation, request_id, rid, *, initial=False):
         require(inspect() == rid, "workspace changed")
         latest = remote.api("/runs/" + rid)["data"]
         release.validate_run(latest, workspace, message, dt.datetime.now(dt.UTC))
+        require(run["id"] == latest["id"] == rid, "wrong HCP run ID")
         for field in ("plan", "configuration-version"):
             require(latest["relationships"][field] == run["relationships"][field], "plan changed")
         if initial:

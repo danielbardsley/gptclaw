@@ -1,13 +1,13 @@
 # Design 055 · Ongoing deployment access
 
-**Proposal · 21 December 2026 · Project owner** · [Specification](spec.md) · [Tasks](tasks.md)
+**Implementation in review · 21 December 2026 · Project owner** · [Specification](spec.md) · [Tasks](tasks.md)
 
 ## Two ways to initiate a run
 
 | Operation | Entry point | Result |
 |---|---|---|
 | Register or amend access | One guided registration in GptClaw. The owner consents to integrations, supplies temporary access once and reviews the account plans. | GitHub Actions submits complete configuration archives and confirms the exact HCP runs. Only private input fingerprints and opaque request IDs go in public Git. |
-| Deploy within existing permissions | One owner dispatch from the private product's current `main`. | Actions publishes to `release/production`. HCP follows that single branch and applies the corresponding plan. No HCP API credential in routine jobs. |
+| Deploy within existing permissions | An owner push to the private product's `release/production`. | Actions publishes to `terraform/production`. HCP follows that single branch and applies the corresponding plan. No HCP API credential in routine jobs. |
 
 This is a new product profile. Leave the [other profiles](../../templates/production/v1/sole-operator.md)
 and the two live account workspaces on their existing confirmation rules.
@@ -51,14 +51,15 @@ under T05f until observed, independently of the enrolment demonstration.
 ## Register once
 
 The project owner supplies one private registration and starts the
-administrative workflow from current GptClaw `main`. A guided preflight
-must collect inputs once, show cost and proposed effects, carry run IDs
-between steps and give precise remediation. Keep account-wide changes
+administrative workflow from current GptClaw `main`. The [registration guide](../../runbooks/register-production-project.md)
+pairs [one private setup file](../../templates/production/v1/examples/enrolment-setup.json)
+with an accepted inventory and a [cost estimate](costs.md).
+The helper validates inputs, captures state identities and carries
+receipts between steps. Keep account-wide changes
 under explicit plan review. The owner supplies the registration, consents
 to the Apps, approves temporary access and reviews the plans. Automate
 fingerprinting, transfer to protected inputs, preflight, confirmation of
-the selected runs and cleanup verification. No clipboard relay of JSON
-or run IDs. A client helper must never apply Terraform or mutate AWS.
+the selected runs and cleanup verification. No transfer of private request JSON or run IDs by hand. A client helper must never apply Terraform or mutate AWS.
 A new project repeats this process with a new key. Do not clone the foundation or rerun a neighbour's pipeline.
 
 1. Validate the closed, versioned record before issuing temporary access.
@@ -138,28 +139,25 @@ Verify actual provider calls against the pinned versions, including tag
 handling. Stop on an unexpected permission requirement and return a
 specific reviewed change. Do not attach the full service policy early.
 
-## Prove the branch before giving HCP write access
+## Prove the push path before enabling AWS writes
 
-**This is the first feasibility test.** A private personal repository may
-need GitHub Pro for [branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
-Verify actual enforcement and the chosen app's bypass support before
-expanding AWS permissions. No subscription change is implicit.
-
-1. Use Terraform to restrict creation, updates and deletion of exactly
-   `refs/heads/release/production`. Permit only a dedicated publisher GitHub
-   App for updates and initial creation. Use a separate rule with no bypass
-   to prevent force pushes and deletion. Never exempt the owner, repository
-   admin, default Actions token or the HCP integration. Do not alter `main`.
-   Install the publisher for this repository only with minimum contents
-   permissions. The HCP GitHub integration reads the release branch.
-2. Propose one publisher identity per project. Guide the owner through
+1. The [caller](../../templates/production/v1/workflows/enrolment-deploy.yml)
+   listens on `release/production`. Its [pinned workflow](../../.github/workflows/enrolment-publish.yml)
+   publishes to `terraform/production` with a dedicated App. The built-in
+   token has read-only repository access. Install the publisher for that
+   one repository with only contents write and metadata read access.
+   Neither branch uses a ruleset check. The sole project owner accepts that
+   a writer can bypass Actions by pushing directly to the HCP branch.
+   Keep the generated branch for the publisher. Review both tips and
+   integrations on registration and suspend publication on unexpected writes.
+2. Use one publisher identity per project. Guide the owner through
    external App consent once. Use a Terraform-managed Secrets Manager
    version with [write-only input](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/website/docs/r/secretsmanager_secret_version.html.markdown)
    and an ephemeral variable for its signing key. Prove subsequent plans
    can refresh without the key. Never put it in GitHub, state, a plan or
    the registered application. An isolated publisher job may read only
    that secret using GitHub OIDC. Match audience, verified subject, owner,
-   actor and repository IDs, main ref and a pinned reusable workflow
+   actor and repository IDs, source release ref and a pinned reusable workflow
    [job_workflow_ref](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html).
    Check the caller workflow and event there. Execute no product scripts
    in this job. Mint a short-lived installation token for one repository,
@@ -168,22 +166,18 @@ expanding AWS permissions. No subscription change is implicit.
 3. With **no product AWS mutation permission**, use the publisher to
    create a branch containing only a built-in `terraform_data.enrolment`
    record. Retain that address and registration digest in product state,
-   including during the later service rollout. Attempt harmless updates
-   as owner, ordinary workflow and another writer where available. Verify
-   refusal, unchanged branch tip and no resulting HCP apply. Repeat after
-   connecting HCP. Test destructive cases on fixtures only. Recheck the
-   rules and app identities before publishing. An admin can still edit
-   rules, so monitor changes and suspend on drift.
+   including during the later service rollout. Verify a push to the source
+   branch produces one minimal generated commit. Check unrelated workflows,
+   stale inputs, other refs and failed publication on synthetic fixtures.
 4. Bind the private workspace using the [pinned TFE provider](https://github.com/hashicorp/terraform-provider-tfe/blob/v0.84.0/website/docs/r/workspace.html.markdown)
-   to the exact repository, release branch and `product/`. Disable tag,
+   to the exact repository, `terraform/production` and `product/`. Disable tag,
    pull request speculative, sibling, destroy and run-trigger paths. Use
    GitHub Actions during registration to initialise the inert configuration
    through the [HCP runs API](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/run)
    against the verified VCS revision. Change the marker from provisional
    to registered through Actions. Prove that the App's push triggers exactly
    one HCP run reaching `applied`. A no-op cannot prove auto-apply.
-   If initialisation needs a direct console run, rules are unavailable or
-   a direct push succeeds, stop before granting write access. No manual deployment fallback.
+   If initialisation needs a direct console run, stop before granting write access. No manual deployment fallback.
 5. Prove automatic feedback before enabling product writes. Test the
    [native VCS status events](https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/organizations/vcs-status-checks)
    on the release commit. Require a trusted HCP sender, exact workspace
@@ -202,13 +196,13 @@ expanding AWS permissions. No subscription change is implicit.
 ## Routine deployment and recovery
 
 - Serialise by immutable project and target. Verify the private original
-  repository and owner, first attempt, reviewed workflow, current main SHA,
+  repository and owner, first attempt, reviewed workflow, current source SHA,
   registered target, expected previous tip and last accepted inventory.
   Package the reviewed **minimal** Terraform files and lock from that SHA.
   Publish one fast-forward commit containing only those bytes and validated
   non-secret inputs. Exclude app code, workflows, credentials, overrides,
   symlinks, provisioners, alternate providers and arbitrary refs. Recheck
-  the live main and previous tip at publication. Do not publish over an
+  the live source and previous tip at publication. Do not publish over an
   unresolved run.
 - Bind the source SHA, request ID and digest to the release commit. Check
   [HCP VCS metadata](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/run-environment),
@@ -235,5 +229,7 @@ expanding AWS permissions. No subscription change is implicit.
   inventory with a corrective plan. Never delete the log group, registry,
   shared issuer or workspace as automatic rollback.
 
+The [deployment runbook](../../runbooks/deploy-enrolled-project.md)
+covers owner pushes, revision recovery and suspension.
 [Tasks and verification matrix](tasks.md) map the tests, dependencies and
 required evidence to EN-01–05.
