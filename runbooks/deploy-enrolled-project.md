@@ -39,12 +39,14 @@ the full inventory or setup data.
 |---|---|
 | `.github/workflows/enrolment-deploy.yml` | The [caller](../templates/production/v1/workflows/enrolment-deploy.yml) must reference the [publisher](../.github/workflows/enrolment-publish.yml) at the approved full commit SHA. Reject a placeholder, tag or branch. |
 | `environments/production/enrolment.json` | Check just this project's owner, repository, App identities, subject, account, region, workspace, stage and digest against the accepted inventory. |
-| `product/main.tf` | Use the [inert root](../templates/production/v1/enrolment/inert/main.tf) during proof and the [log group root](../templates/production/v1/enrolment/product/main.tf) only after activation. |
-| `product/.terraform.lock.hcl` | Include the [pinned lock](../templates/production/v1/enrolment/product/.terraform.lock.hcl) only in the active stage. Check it appears in the commit even when the product ignores lockfiles. |
+| `enrolment/product/main.tf` | Use the [inert root](../templates/production/v1/enrolment/inert/main.tf) during proof and the [log group root](../templates/production/v1/enrolment/product/main.tf) only after activation. |
+| `enrolment/product/.terraform.lock.hcl` | Include the [pinned lock](../templates/production/v1/enrolment/product/.terraform.lock.hcl) only in the active stage. Check it appears in the commit even when the product ignores lockfiles. |
 
-Reserve `product/` exclusively for these files. Stop if an existing service
-already occupies that path. Extra files, links, downloaded code and Terraform
-overrides fail review. The [publisher](../templates/production/v1/publisher.py)
+Keep the source under `enrolment/product/` separate from any existing
+`product/` service root. The publisher reads only the enrolment root and
+writes it to `product/` on the generated branch. It never copies the
+service root. Extra files, links or overrides in the enrolment root fail
+review. The [publisher](../templates/production/v1/publisher.py)
 reads private Git objects as data and checks out only its pinned GptClaw
 revision. It generates the approved inputs and request metadata on
 `terraform/production`. Never prepare that branch by hand.

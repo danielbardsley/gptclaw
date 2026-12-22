@@ -63,14 +63,12 @@ def product_review(reg, phase):
     sha = tip["object"]["sha"]
     require(tip["ref"] == publisher.RELEASE and tip["object"]["type"] == "commit"
             and re.fullmatch(publication.SHA, sha), "invalid release branch")
-    previous = publication.previous(reg, sha, get)
-    if phase in {"initialize", "connect"}:
-        require(previous[0] == "provisional", "publish the provisional marker first")
-        return sha, ""
-    receipt = publication.receipt(reg, sha, get)
-    require(previous[0] == "registered" and receipt and receipt[1] == "applied",
-            "missing explicit automatic apply result")
-    return sha, receipt[0]
+    source = get("/git/ref/heads/release/production")["object"]["sha"]
+    initial = phase in {"initialize", "connect"}
+    marker = dict(reg, stage="provisional" if initial else "connected",
+                  workspace_id="" if initial else reg["workspace_id"])
+    _, rid = publisher.marker_receipt(marker, get, source, sha, initial=initial)
+    return sha, rid
 
 
 def export(folder, ledger, project, workspace_id=""):
@@ -91,7 +89,7 @@ def export(folder, ledger, project, workspace_id=""):
     active = reg["stage"] == "active"
     root = publication.ROOT / ("product" if active else "inert")
     for filename in (["main.tf", ".terraform.lock.hcl"] if active else ["main.tf"]):
-        write_new(dest / "product" / filename, (root / filename).read_bytes())
+        write_new(dest / publisher.SOURCE_ROOT / filename, (root / filename).read_bytes())
     return dest
 
 

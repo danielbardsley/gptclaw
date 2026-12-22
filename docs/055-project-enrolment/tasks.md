@@ -4,9 +4,10 @@
 
 ## Implementation and live proof
 
-The project owner selected automatic deployment on push and accepts
-control of both product branches without ruleset checks. Live access and
-production changes remain separate from the code review.
+Follow the [project owner's decision of 21 December 2026 ET](spec.md#branch-decision).
+Keep existing protections. No new ruleset, direct-push denial test, paid
+plan or second reviewer is required. Live access and production changes
+remain separate from code review.
 
 - [x] **EN-T01 · Baseline**. Reconcile [the first two applies](../054-production-launch/acceptance.md#initial-account-on-hcp-terraform-free)
   and owner-confirmed removal of temporary credentials. Identify the gaps
@@ -23,10 +24,12 @@ production changes remain separate from the code review.
     and budget privately. Keep T05f pending until alert delivery is observed.
 - [x] **EN-T04 · Publication**. Add the pinned publisher, private push
   caller, App and workspace bindings, credential cleanup and check for
-  an exact HCP result. **EN-02 → EN-AC02**
-  - [ ] Prove a real owner push to `release/production` produces the
-    intended `terraform/production` commit and one automatic marker
-    update. Verify completion, failure and recovery before enabling writes.
+  an exact HCP result. Isolate the source under `enrolment/product/` and
+  publish only `product/` on the generated branch. **EN-02 → EN-AC02**
+  - [ ] Trace an owner push to `release/production` through Actions to
+    the generated `terraform/production` commit. Match its SHA to exactly
+    one automatic HCP marker update, workspace, run ID and trusted terminal
+    result. Verify failure and recovery before enabling AWS writes.
 - [x] **EN-T05 · Enrolment**. Validate the private inventory and a second
   synthetic project. Stage separate build, deployment and readback roles,
   immutable registry, reservations and private bindings. **EN-03 → EN-AC03**

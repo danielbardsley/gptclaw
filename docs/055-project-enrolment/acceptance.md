@@ -15,7 +15,7 @@ mocks. No local Terraform apply is part of verification.
 | Check | Result |
 |---|---|
 | Backend-disabled init with read-only lockfiles, recursive format check, validation and Terraform tests | 23 bootstrap, 8 foundation, 3 inert and 5 product tests passed. |
-| Production Python contracts | 81 passed. Includes the guided registration sequence, conflicting HCP results, interrupted approval, observation without repeat confirmation, stale inventory, role checks and deployment by push. |
+| Production Python contracts | 83 passed. Includes the guided registration sequence, both branch tips, an existing service root, stale source and generated commits, conflicting HCP results, interrupted approval, observation without repeat confirmation, stale inventory, role checks and deployment by push. |
 | Existing bootstrap and mail suites | 10 bootstrap and 4 mail tests passed. |
 | [Rendered configurations](../../scripts/test-enrolment-aliases.py) | 17 rendered mock plans passed the controller's plan checks across both retained states and two synthetic repositories. HCP response metadata was simulated. |
 
@@ -24,12 +24,17 @@ and [production template workflow](../../.github/workflows/production-templates.
 for repeat checks. Record the PR and CI run in the review. These results
 cannot demonstrate live HCP or AWS behaviour.
 
+The [21 December 2026 ET decision](spec.md#branch-decision)
+trusts the project owner on both branches. Acceptance requires no proof
+of direct-push denial. Revisit this decision before adding writers or
+integrations.
+
 ## Private evidence still needed
 
 | Criterion | Required live observations |
 |---|---|
 | EN-AC01 | Verify prior access closure and original role sessions, no-change plans for both existing states, retained budget and recipient, unchanged Dev health. Keep actual notification receipt under SPEC-054 T05f. |
-| EN-AC02 | Verify the sole writer assumption, dedicated App installation, both branch tips, VCS ingress, one automatic marker update and trusted terminal status on the generated commit. Check failure reporting, credential removal and closure after interruption. |
+| EN-AC02 | Verify the dedicated App installation and that only the minimal root from `enrolment/product/` and generated inputs and metadata reach HCP's `product/` directory. Trace the owner's `release/production` push through Actions and VCS ingress to one automatic marker apply. Match the trusted HCP sender, generated `terraform/production` SHA, workspace, run ID and terminal result. Check failure reporting, credential removal and closure after interruption. |
 | EN-AC03 | Reconcile project reservation, account grants, exact repository, ECR, role policies, private state and bindings. Verify capacity, [costs](costs.md) and harmless identity checks. Leave application launch disabled. |
 | EN-AC04 | After removing all setup access, use two owner pushes. Observe one retained log group and the later in-place tag update. Compare creation time, AWS principals and run outcomes. Record actual no-change plans for all three workspaces. |
 | EN-AC05 | Verify read-only denials on approved targets, recovery from a lost receipt, forward repair, residual costs and unchanged Dev. Simulate prohibited writes only. |

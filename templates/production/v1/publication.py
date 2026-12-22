@@ -134,6 +134,9 @@ def receipt(reg, sha, get):
     for row in statuses:
         actor = row.get("creator") or {}
         if actor.get("type") == "Bot" and actor.get("id") == reg["hcp_bot_id"]:
+            repo = reg["github_owner"] + "/" + reg["repository"]
+            require(row.get("url") == f"https://api.github.com/repos/{repo}/statuses/{sha}",
+                    "wrong status revision")
             results.append((row["target_url"], row["state"], row["description"]))
     runs, terminal = set(), []
     for url, outcome, label in results:
@@ -153,13 +156,14 @@ def receipt(reg, sha, get):
     return terminal[0] if terminal else None
 
 
-def previous(reg, sha, get):
+def previous(reg, sha, get, *, expected_source=None):
     """Trust only the exact minimal tree from the previous fast-forward publication."""
     commit = get("/git/commits/" + sha)
     values = commit["message"].strip().split(" ")
     require(commit["sha"] == sha and len(values) == 6 and values[0] == "enrolment"
             and values[4] == reg["registration_sha256"], "foreign release tip")
     _, op, request, source, _, manifest = values
+    require(expected_source is None or source == expected_source, "wrong publication source")
     tree = get(f"/git/trees/{sha}?recursive=1")
     require(tree["truncated"] is False and len(tree["tree"]) <= 5, "incomplete or oversized release")
     actual = {}
@@ -210,8 +214,8 @@ def authorize(registration, operation, previous_sha, get):
             "previous release is unresolved")
 
 
-def observe(registration, operation, release_sha, request_id, get):
-    op, request, _ = previous(registration, release_sha, get)
+def observe(registration, operation, release_sha, request_id, get, *, source):
+    op, request, _ = previous(registration, release_sha, get, expected_source=source)
     require(op == operation and request_id == request, "unexpected published request")
     if op == "provisional":
         return  # No workspace yet. Initialization must separately prove this exact commit.

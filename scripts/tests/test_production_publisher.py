@@ -5,7 +5,7 @@ import datetime as dt
 import hashlib
 import io
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import tempfile
 import unittest
@@ -26,10 +26,19 @@ SOURCE = "a" * 40
 PIN = "b" * 40
 REPO = "owner/alpha"
 PREFIX = "/repos/" + REPO
+APPLICATION = {
+    "product/main.tf": b'module "application" { source = "./service" }',
+    "product/service/main.tf": b'resource "aws_ecs_service" "application" {}',
+    "product/.terraform.lock.hcl": b"# Existing service lock",
+    "app/code": b"excluded from release",
+}
 
 
 def key(raw):
     return hashlib.sha256(raw).hexdigest()[:40]
+
+
+APPLICATION_BLOBS = {key(data) for data in APPLICATION.values()}
 
 
 class GitFixture:
@@ -81,15 +90,16 @@ class GitFixture:
                         launch.digest({k: v for k, v in self.reg.items() if k != "revision"}))
         root = KIT / "enrolment" / ("product" if stage == "active" else "inert")
         static = ["main.tf", ".terraform.lock.hcl"] if stage == "active" else ["main.tf"]
-        source = {"product/" + name: (root / name).read_bytes() for name in static}
+        source = {"enrolment/product/" + name: (root / name).read_bytes() for name in static}
         source[pub.RECORD] = json.dumps(self.reg).encode()
         source[pub.CALLER] = (KIT / "workflows/enrolment-deploy.yml").read_text().replace(
             pub.TEMPLATE, self.reg["publisher_workflow"]).encode()
-        source["app/code"] = b"excluded from release"
+        source.update(APPLICATION)
         self.tree(self.source, source)
 
     def tree(self, sha, files):
-        entries = [{"type": "tree", "path": "product"}]
+        parents = {str(parent) for name in files for parent in PurePosixPath(name).parents if parent.parts}
+        entries = [{"type": "tree", "path": parent} for parent in sorted(parents)]
         for path, raw in files.items():
             obj = key(raw)
             self.blobs[obj] = {"encoding": "base64", "sha": obj,
@@ -108,7 +118,10 @@ class GitFixture:
         if path.startswith("/git/trees/"):
             return self.trees[path.split("/")[3].split("?")[0]]
         if path.startswith("/git/blobs/"):
-            return self.blobs[path.split("/")[-1]]
+            sha = path.split("/")[-1]
+            if sha in APPLICATION_BLOBS:
+                raise AssertionError("publisher fetched unrelated application code")
+            return self.blobs[sha]
         if path.startswith("/git/commits/"):
             return self.commits[path.split("/")[-1]]
         if "/check-runs?" in path:
@@ -117,6 +130,7 @@ class GitFixture:
             commit = self.commits[path.split("/")[2]]
             status = "planned_and_finished" if " refresh " in commit["message"] else self.terminal
             return [{"creator": {"type": "Bot", "id": 16}, "state": "success", "description": status,
+                     "url": f"https://api.github.com/repos/{REPO}/statuses/{path.split('/')[2]}",
                      "target_url": "https://app.terraform.io/app/example/workspaces/alpha-production/runs/run-1"}]
         raise AssertionError(path)
 
@@ -175,7 +189,8 @@ class PublisherTests(unittest.TestCase):
             git.env.update(GITHUB_SHA=git.source, GITHUB_WORKFLOW_SHA=git.source)
             git.configure(op)
             previous = git.tip
-            release = git.publish()
+            with patch("subprocess.Popen", side_effect=AssertionError("unexpected command in publisher")):
+                release = git.publish()
             self.assertEqual(release, git.tip)
             expected_revision = f"{4:040x}" if index >= 3 else ""
             self.assertEqual(publication.previous(git.reg, git.tip, git.get)[2], expected_revision)
@@ -188,7 +203,12 @@ class PublisherTests(unittest.TestCase):
                                             "revoked"])
             self.assertEqual(git.refs[-1], ("PATCH", {"sha": release, "force": False}) if previous else
                              ("POST", {"sha": release, "ref": pub.RELEASE}))
-            self.assertNotIn("app/code", [r["path"] for r in git.trees[release]["tree"]])
+            entries = {r["path"]: r for r in git.trees[release]["tree"]}
+            expected = {"product", "product/main.tf", "product/deployment.auto.tfvars.json", "product/release.json"}
+            if op in {"deploy", "refresh"}:
+                expected.add("product/.terraform.lock.hcl")
+            self.assertEqual(set(entries), expected)
+            self.assertTrue(APPLICATION_BLOBS.isdisjoint(r.get("sha") for r in entries.values()))
         self.assertNotIn("installation", self.output.getvalue())
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             pub, "request", lambda token, method, path: git.get(path.removeprefix(PREFIX))
@@ -196,6 +216,24 @@ class PublisherTests(unittest.TestCase):
             pub.main("readback", dict(git.env, RUNNER_TEMP=tmp, GITHUB_OUTPUT=str(Path(tmp) / "out"),
                                        RELEASE_SHA=release, GH_TOKEN="reader"))
             self.assertEqual(launch.read(Path(tmp) / "registration.json"), dict(git.reg, revision=expected_revision))
+
+    def test_marker_binds_both_tips_the_exact_source_and_sender(self):
+        git = self.git
+        first = git.publish()
+        self.assertEqual(pub.marker_receipt(git.reg, git.get, git.source, first, initial=True)[1], "")
+        git.source = "c" * 40
+        git.env.update(GITHUB_SHA=git.source, GITHUB_WORKFLOW_SHA=git.source)
+        git.configure("registered")
+        generated = git.publish()
+        self.assertEqual(pub.marker_receipt(git.reg, git.get, git.source, generated)[1], "run-1")
+        for source, tip in [(SOURCE, generated), (git.source, first)]:
+            with self.assertRaises(launch.Blocked):
+                pub.marker_receipt(git.reg, git.get, source, tip)
+        # Identical content in a new source commit cannot reuse an old apply.
+        git.source = "d" * 40
+        git.configure("registered")
+        with self.assertRaisesRegex(launch.Blocked, "wrong publication source"):
+            pub.marker_receipt(git.reg, git.get, git.source, generated)
 
     def test_reject_untrusted_caller_and_stale_registration(self):
         for name, wrong in {
@@ -216,17 +254,31 @@ class PublisherTests(unittest.TestCase):
         tree = self.git.trees[SOURCE]
         with patch.dict(tree, truncated=True), self.assertRaises(launch.Blocked):
             self.git.publish()
-        for entry in tree["tree"][1:4]:
+        entries = {r["path"]: r for r in tree["tree"]}
+        inputs = [entries[p] for p in [pub.CALLER, pub.RECORD, "enrolment/product/main.tf"]]
+        for entry in inputs:
             with patch.dict(entry, mode="120000"), self.assertRaises(launch.Blocked):
                 self.git.publish()
-        tree["tree"].append({"path": "product/extra.tf"})
+        tree["tree"].append({"path": "enrolment/product/extra.tf"})
         with self.assertRaises(launch.Blocked):
             self.git.publish()
         tree["tree"].pop()
-        for entry in tree["tree"][1:4]:
-            with patch.dict(entry, sha=tree["tree"][-1]["sha"], size=tree["tree"][-1]["size"]):
+        for entry in inputs:
+            other = entries[pub.CALLER] if entry is entries[pub.RECORD] else entries[pub.RECORD]
+            with patch.dict(entry, sha=other["sha"], size=other["size"]):
                 with self.assertRaises((launch.Blocked, ValueError)):
                     self.git.publish()
+        self.assertEqual(self.git.auth, [])
+
+    def test_never_fall_back_to_the_service_root(self):
+        for operation, missing in [("provisional", "enrolment/product"),
+                                   ("registered", "enrolment/product/main.tf"),
+                                   ("deploy", "enrolment/product/.terraform.lock.hcl")]:
+            self.git.configure(operation)
+            tree = self.git.trees[SOURCE]
+            tree["tree"] = [r for r in tree["tree"] if r["path"] != missing]
+            with self.subTest(missing=missing), self.assertRaisesRegex(launch.Blocked, "enrolment product tree"):
+                self.git.publish()
         self.assertEqual(self.git.auth, [])
 
     def test_ignore_default_and_generated_branches_and_stale_bindings(self):

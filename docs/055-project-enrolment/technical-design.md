@@ -146,10 +146,11 @@ specific reviewed change. Do not attach the full service policy early.
    publishes to `terraform/production` with a dedicated App. The built-in
    token has read-only repository access. Install the publisher for that
    one repository with only contents write and metadata read access.
-   Neither branch uses a ruleset check. The sole project owner accepts that
-   a writer can bypass Actions by pushing directly to the HCP branch.
-   Keep the generated branch for the publisher. Review both tips and
-   integrations on registration and suspend publication on unexpected writes.
+   Follow the [owner's branch decision](spec.md#branch-decision).
+   Preserve existing protections without installing rules or testing
+   direct-push denial. A direct push to `terraform/production` can bypass
+   Actions and trigger HCP within the scoped AWS grants. Review both tips
+   and integrations on registration and suspend publication on unexpected writes.
 2. Use one publisher identity per project. Guide the owner through
    external App consent once. Use a Terraform-managed Secrets Manager
    version with [write-only input](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/website/docs/r/secretsmanager_secret_version.html.markdown)
@@ -180,16 +181,17 @@ specific reviewed change. Do not attach the full service policy early.
    If initialisation needs a direct console run, stop before granting write access. No manual deployment fallback.
 5. Prove automatic feedback before enabling product writes. Test the
    [native VCS status events](https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/organizations/vcs-status-checks)
-   on the release commit. Require a trusted HCP sender, exact workspace
-   and commit, run ID and terminal apply result. Exercise success, a
-   controlled failure, replay and missing completion. A plan status,
-   generic green check or email alone cannot clear the deployment lock.
+   on the generated `terraform/production` commit. Match a trusted HCP
+   sender, exact workspace, generated SHA, run ID and terminal apply result.
+   Exercise success, a controlled failure, replay and missing completion.
+   A plan status, generic green check or email alone cannot clear the
+   deployment lock.
    This capability is unverified. If native checks do not carry that
    evidence, stop at feasibility and propose a separately reviewed
    authenticated HCP completion notification receiver. Do not add a public
    callback, change account-wide settings or store a standing HCP owner token.
 6. Only then authorise the bounded product apply policy, check the final
-   bindings and retire setup access. Keep the release branch unchanged
+   bindings and retire setup access. Keep both branch tips unchanged
    through activation. Disable the legacy product dispatch path for this
    target. Do not enable automatic apply on the administrative workspaces.
 
@@ -198,9 +200,13 @@ specific reviewed change. Do not attach the full service policy early.
 - Serialise by immutable project and target. Verify the private original
   repository and owner, first attempt, reviewed workflow, current source SHA,
   registered target, expected previous tip and last accepted inventory.
-  Package the reviewed **minimal** Terraform files and lock from that SHA.
-  Publish one fast-forward commit containing only those bytes and validated
-  non-secret inputs. Exclude app code, workflows, credentials, overrides,
+  Export the minimal Terraform source to `enrolment/product/` on
+  `release/production`. The publisher reads Terraform only from that
+  directory at the source SHA. Leave any existing application `product/`
+  tree untouched. On `terraform/production` publish only `product/`, the
+  HCP working directory, in one fast-forward commit. Include the verified
+  root, its lock when required, generated inputs and request metadata.
+  Exclude app code, workflows, credentials, overrides,
   symlinks, provisioners, alternate providers and arbitrary refs. Recheck
   the live source and previous tip at publication. Do not publish over an
   unresolved run.

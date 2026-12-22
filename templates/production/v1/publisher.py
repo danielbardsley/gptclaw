@@ -24,6 +24,7 @@ CALLER = ".github/workflows/enrolment-deploy.yml"
 TEMPLATE = "OWNER/REPOSITORY/.github/workflows/enrolment-publish.yml@" + "0" * 40
 RECORD = "environments/production/enrolment.json"
 SOURCE = "refs/heads/release/production"
+SOURCE_ROOT = "enrolment/product"
 RELEASE = "refs/heads/terraform/production"
 SHA = re.compile("[a-f0-9]{40}")
 STAGES = {"provisional": "provisional", "registered": "connected", "deploy": "active", "refresh": "active"}
@@ -95,6 +96,49 @@ def refs(get, source):
     return obj["sha"]
 
 
+def source_registration(get, source):
+    """Verify a release tree as data, without trusting code from that repository."""
+    require(SHA.fullmatch(source), "invalid source SHA")
+    listing = get(f"/git/trees/{source}?recursive=1")
+    require(listing["truncated"] is False, "incomplete source tree")
+    tree = launch.unique([(entry["path"], entry) for entry in listing["tree"]])
+    reg = json.loads(read_file(get, tree, RECORD), object_pairs_hook=launch.unique)
+    publication.validate(reg)
+    caller = (KIT / "workflows/enrolment-deploy.yml").read_text().replace(TEMPLATE, reg["publisher_workflow"])
+    require(read_file(get, tree, CALLER) == caller.encode(), "caller workflow changed")
+    active = reg["stage"] == "active"
+    root = KIT / "enrolment" / ("product" if active else "inert")
+    allow = {"main.tf", ".terraform.lock.hcl"} if active else {"main.tf"}
+    # The caller's top-level product/ can hold the full application infrastructure.
+    prefix = SOURCE_ROOT + "/"
+    require(tree.get(SOURCE_ROOT, {}).get("type") == "tree" and
+            {p for p in tree if p.startswith(prefix)} == {prefix + p for p in allow},
+            "unexpected enrolment product tree")
+    for path in allow:
+        require(read_file(get, tree, prefix + path) == (root / path).read_bytes(),
+                "product configuration differs from pinned kit")
+    return reg
+
+
+def marker_receipt(reg, get, source, generated, *, initial=False):
+    """Tie one private registration to both branch tips and the automatic HCP result."""
+    publication.validate(reg)
+    expected = "provisional" if initial else "registered"
+    require(publication.operation(reg) == expected and SHA.fullmatch(generated)
+            and SHA.fullmatch(source) and source != generated, "wrong proof target")
+    require(refs(get, source) == generated, "unexpected generated commit")
+    require(source_registration(get, source) == reg, "unexpected release registration")
+    op, request_id, _ = publication.previous(reg, generated, get, expected_source=source)
+    require(op == expected, "wrong marker operation")
+    rid = ""
+    if not initial:
+        result = publication.receipt(reg, generated, get)
+        require(result and result[1] == "applied", "missing explicit automatic apply result")
+        rid = result[0]
+    require(refs(get, source) == generated, "publication changed during verification")
+    return request_id, rid
+
+
 def prepare(get, env, *, readback=False):
     source = env["GITHUB_SHA"]
     require(
@@ -106,29 +150,15 @@ def prepare(get, env, *, readback=False):
         and env["KIT_REF"].endswith("/.github/workflows/enrolment-publish.yml@" + env["KIT_SHA"]),
         "require first owner push on release/production with a pinned publisher",
     )
-    listing = get(f"/git/trees/{source}?recursive=1")
-    require(listing["truncated"] is False, "incomplete source tree")
-    tree = launch.unique([(entry["path"], entry) for entry in listing["tree"]])
-    reg = json.loads(read_file(get, tree, RECORD), object_pairs_hook=launch.unique)
-    publication.validate(reg)
+    reg = source_registration(get, source)
     op = publication.operation(reg)
     require(reg["stage"] == STAGES[op] and env["KIT_REF"] == reg["publisher_workflow"]
             and env["ENROLMENT_SHA256"] == reg["registration_sha256"], "registration mismatch")
     check_identity(get, reg, env)
-    if reg["stage"] == "active":
+    active = reg["stage"] == "active"
+    if active:
         binding = launch.digest({k: v for k, v in reg.items() if k != "revision"})
         require(binding == env["ENROLMENT_BINDING_SHA256"], "registration bindings changed")
-    caller = (KIT / "workflows/enrolment-deploy.yml").read_text().replace(TEMPLATE, env["KIT_REF"])
-    require(read_file(get, tree, CALLER) == caller.encode(), "caller workflow changed")
-    active = reg["stage"] == "active"
-    root = KIT / "enrolment" / ("product" if active else "inert")
-    allow = {"main.tf", ".terraform.lock.hcl"} if active else {"main.tf"}
-    require(tree["product"]["type"] == "tree" and
-            {p for p in tree if p.startswith("product/")} == {"product/" + p for p in allow},
-            "unexpected product tree")
-    for path in allow:
-        require(read_file(get, tree, "product/" + path) == (root / path).read_bytes(),
-                "product configuration differs from pinned kit")
     account, region, project = reg["account_id"], reg["region"], reg["project"]
     iam = f"arn:aws:iam::{account}:role/"
     secret = f"arn:aws:secretsmanager:{region}:{account}:secret:gptclaw/publisher/{project}-"
@@ -261,7 +291,7 @@ def publish(get, reg, env, previous, op):
     # Never hold a write token while waiting for HCP. A dropped response is observation-only.
     require(refs(get, source) == sha, "verify publication manually, never replay")
     print(f"Published {sha} from {source}, request {request_id}")
-    publication.observe(reg, op, sha, request_id, get)
+    publication.observe(reg, op, sha, request_id, get, source=source)
     return sha
 
 

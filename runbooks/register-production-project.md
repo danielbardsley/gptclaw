@@ -11,7 +11,7 @@ private repository. No rules are installed or checked on either branch.
 A direct push to `terraform/production` can trigger HCP outside Actions.
 Use `release/production` for all owner pushes. Review installed Apps,
 writers and existing workflows. Stop on unexpected access, an existing
-output branch, a conflicting `product/` directory or another enabled
+output branch, a conflicting `enrolment/product/` directory or another enabled
 production deployment path.
 
 ## Prepare once on the owner's workstation

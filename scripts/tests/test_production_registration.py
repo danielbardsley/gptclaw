@@ -140,7 +140,9 @@ class Registration(unittest.TestCase):
             dest = enrol.export(root, self.active(), "alpha")
             exported = launch.read(dest / "environments/production/enrolment.json")
             publication.validate(exported)
-            self.assertEqual({"main.tf", ".terraform.lock.hcl"}, {p.name for p in (dest / "product").iterdir()})
+            self.assertEqual({"main.tf", ".terraform.lock.hcl"},
+                             {p.name for p in (dest / "enrolment/product").iterdir()})
+            self.assertFalse((dest / "product").exists())
             text = json.dumps(exported)
             for private in ("administrator_arn", "alert_email", "allocation_usd", "capacity", "notification_user_id"):
                 self.assertNotIn(private, text)
@@ -149,13 +151,15 @@ class Registration(unittest.TestCase):
     def test_receipt_must_be_terminal_exact_and_unique(self):
         reg = inventory.registration(self.active(), "alpha")
         url = "https://app.terraform.io/app/Example/workspaces/alpha-production/runs/run-one"
-        row = {"target_url": url, "creator": {"type": "Bot", "id": reg["hcp_bot_id"]},
+        row = {"url": f"https://api.github.com/repos/operator/example/statuses/{SHA}",
+               "target_url": url, "creator": {"type": "Bot", "id": reg["hcp_bot_id"]},
                "state": "success", "description": "Applied"}
         def receipt(rows):
             return publication.receipt(reg, SHA, lambda path:
                                        {"total_count": 0, "check_runs": []} if "check-runs" in path else rows)
         self.assertEqual(receipt([row]), ("run-one", "applied"))
         for changed in [dict(description="Plan succeeded"), dict(target_url=url + "/other"),
+                        dict(url=row["url"][:-1] + "b"),
                         dict(creator={"type": "User", "id": reg["hcp_bot_id"]}), dict(state="failure")]:
             try:
                 outcome = receipt([dict(row, **changed)])
@@ -267,11 +271,16 @@ class Registration(unittest.TestCase):
             self.assertEqual(launch.read(folder / "inventory.json"), self.active())
             self.assertEqual({p.name for p in folder.glob("export-*")},
                              {"export-provisional-1", "export-connected-2", "export-active-5"})
+            for stage in ["export-provisional-1", "export-connected-2"]:
+                root = folder / stage / "enrolment/product"
+                self.assertEqual([p.name for p in root.iterdir()], ["main.tf"])
+                self.assertEqual((root / "main.tf").read_bytes(), (KIT / "enrolment/inert/main.tf").read_bytes())
+                self.assertFalse((folder / stage / "product").exists())
             # Export recovery never overwrites a directory from a previous attempt.
             repeated = enrol.export(folder, self.active(), "alpha")
             self.assertNotEqual(repeated, folder / "export-active-5")
-            self.assertEqual((repeated / "product/main.tf").read_bytes(),
-                             (folder / "export-active-5/product/main.tf").read_bytes())
+            self.assertEqual((repeated / "enrolment/product/main.tf").read_bytes(),
+                             (folder / "export-active-5/enrolment/product/main.tf").read_bytes())
 
     def test_controller_has_one_account_lock_and_no_product_secrets(self):
         controller = yaml.load((ROOT / ".github/workflows/foundation-registration.yml").read_text(), Loader=yaml.BaseLoader)
