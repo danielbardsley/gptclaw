@@ -81,3 +81,22 @@ list. The local native archive regression and the complete baseline integrity
 check passed again. The Expo development tests passed on retry after a local
 timeout, and an Android bundle exported successfully. The FastAPI PostgreSQL
 fixture also passed migration, restore and restart checks.
+
+## Parser repair · 26 December 2026
+
+The 1.2.1 static and two distinct Expo lock graphs each reproduced one
+high finding, [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+With parse5 8.1.1 each audit reported zero high and zero critical findings.
+The static graph reported ten moderate findings and each Expo graph
+reported five. The existing high and critical threshold remains in force.
+
+The Expo frozen restore, formatting and four Node tests passed locally,
+including the round trip through Jest Expo and jsdom. The preceding
+[template job](https://github.com/danielbardsley/gptclaw/actions/runs/50954946539)
+took 24m40s of the 25-minute allowance. Its timeout is now 35 minutes to
+accommodate the larger catalogue. The same tests and thresholds apply.
+
+Baseline release immutability passed against `9915c08`. All 29 quality
+tests passed, including explicit retirement and successor routing.
+See [PR #143](https://github.com/danielbardsley/gptclaw/pull/143) for
+the generated verification results. No installed provider was changed.

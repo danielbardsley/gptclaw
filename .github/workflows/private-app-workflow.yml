@@ -90,9 +90,9 @@ permissions:
 jobs:
   template:
     runs-on: ubuntu-24.04
-    # Exact-release inventory growth increases offline fixture work; keep a bounded
-    # aggregate budget for those checks plus the final real toolchain trials.
-    timeout-minutes: 25
+    # The last full run took 24m40s before adding five more releases.
+    # Allow for the larger inventory and the final toolchain trials.
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +162,7 @@ jobs:
       - name: Prepare isolated validator dependencies
         run: python3 scripts/setup-project-manifest.py --venv .venv-manifest
       - name: Build exact mobile authoring toolchain
-        run: docker build -t gptclaw-mobile-ci -f templates/apps/releases/expo-react-native/1.2.1/checks/toolchain/Containerfile templates/apps/releases/expo-react-native/1.2.1/checks/toolchain
+        run: docker build -t gptclaw-mobile-ci -f templates/apps/releases/expo-react-native/1.2.2/checks/toolchain/Containerfile templates/apps/releases/expo-react-native/1.2.2/checks/toolchain
       - name: Generate two native projects and verify both targets and defect rejection
         run: .venv-manifest/bin/python scripts/tests/check_mobile_template.py "$RUNNER_TEMP/gptclaw-mobile-source" --engine docker --image gptclaw-mobile-ci
 

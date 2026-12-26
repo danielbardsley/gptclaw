@@ -101,7 +101,7 @@ class NativeBuilds(unittest.TestCase):
     def test_mobile_dependency_patch_survives_archive_and_preview(self):
         import project_dependencies as deps
         import metro_spike
-        self.root = root = Path(app.create('patched-mobile', template='expo-development', template_version='1.2.1')['root'])
+        self.root = root = Path(app.create('patched-mobile', template='expo-development', template_version='1.2.2')['root'])
         app.save(root / contract.CONFIG, self.config)
         self.git('init', '-q')
         self.git('config', 'user.name', 'Synthetic fixture')

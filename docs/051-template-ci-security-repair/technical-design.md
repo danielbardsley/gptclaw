@@ -68,3 +68,15 @@ encoded parameters through the router's dependency in each release. Remove
 the patch in a future successor when the pinned router supports the fixed
 decoder without it. Keep the high and critical audit gates and the normal
 1,440-minute age policy.
+
+## Parser repair for issue #139
+
+Apply CI-001 through CI-003 to the static and four Expo families at
+1.2.2. Pin parse5 8.1.1 directly in the static development dependencies.
+In Expo, scope that pin to jsdom 20.0.3 and @types/jsdom 20.0.1. Verify
+that Node can load the ESM parser through Jest Expo's CommonJS dependency
+chain and decode an HTML entity. Retain the decoder patch and existing
+exact override profiles for previously published workspaces. Do not change
+the SDK, dependency age policy, audit threshold or default Next.js selection.
+Keep historical generation checks and direct retirement links. See the
+[adoption procedure](../../runbooks/manage-project-quality.md#select-and-inspect).

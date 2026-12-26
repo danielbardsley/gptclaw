@@ -44,7 +44,10 @@ class QualityTests(unittest.TestCase):
             'expo-development-notes': ['checks/contract.cjs', 'checks/contract.test.cjs'],
         }
         for family, names in paths.items():
-            for version in ('1.1.1', '1.2.0', '1.2.1'):
+            versions = ['1.1.1', '1.2.0', '1.2.1']
+            if family.startswith('expo-'):
+                versions.append('1.2.2')
+            for version in versions:
                 root = releases/family/version
                 for name in names:
                     with self.subTest(family=family, version=version, name=name):
@@ -71,14 +74,17 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(families), 11)
         for name in families:
             with self.subTest(template=name):
-                current = cells[name, '1.2.1']
+                successor = '1.2.2' if name.startswith('expo-') or name == 'nextjs-static' else '1.2.1'
+                current = cells[name, successor]
                 self.assertEqual(current['checks'], 'static' if name == 'nextjs-static' else 'full')
                 versions = ['1.1.0' if name == 'fastify' else '1.2.0']
                 if name in {'expo-development-notes', 'expo-notes', 'fastapi-postgres', 'notes', 'notes-postgres'}:
                     versions.append('1.1.1')
+                if successor == '1.2.2':
+                    versions.append('1.2.1')
                 for version in versions:
                     self.assertEqual(cells[name, version]['checks'], 'historical-generation')
-                    self.assertIn('Successor: '+name+'@1.2.1', cells[name, version]['reason'])
+                    self.assertIn('Successor: '+name+'@'+successor, cells[name, version]['reason'])
 
     def test_retirement_requires_existing_active_quality_successor_and_preserves_generation(self):
         from unittest.mock import patch

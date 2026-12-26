@@ -8,13 +8,21 @@ Managed rollout/deployment remains separately authorized.
 
 ## Select and inspect
 
-Select exact `1.2.1` releases for Next.js, FastAPI, notes, notes-postgres,
-fastapi-postgres, nextjs-static, Fastify and all four Expo families. The source
+Select `1.2.2` for `nextjs-static` and all four Expo families. Use `1.2.1`
+for Next.js, FastAPI, notes, notes-postgres, fastapi-postgres and Fastify. The source
 catalogue defaults to Next.js 1.2.1. Installed providers keep their current
 catalogue until a separately authorized rollout. Existing applications require a
 reviewed source change. Historical releases remain available by exact version.
 Keep the Expo [decoder compatibility patch](../docs/051-template-ci-security-repair/technical-design.md)
-with the workspace and lockfile when copying or building a 1.2.1 mobile project.
+with the workspace and lockfile in mobile releases 1.2.1 and 1.2.2.
+
+To adopt the [parse5 repair](https://github.com/advisories/GHSA-wp8c-jm64-5g84)
+in an existing project, review the matching 1.2.2 changes first. For static
+sites update the direct development dependency to 8.1.1. For Expo copy only
+the two scoped jsdom selectors if the same parent versions are present.
+Use the reviewed provider that supports those selectors. Regenerate and
+review the frozen lock in the pinned toolchain, then verify the generated
+application including the parser test and security audit before merging.
 Do not replace `.gptclaw` provenance or persistent data to upgrade an application.
 
 Every new quality release, including the source default, publishes a GitHub
@@ -104,7 +112,7 @@ Android-first; iOS results must be recorded only when actually executed.
 ## Adapting a starter to another product
 
 For new projects select exact version `1.2.1` of `fastapi-postgres`, `notes`,
-`notes-postgres`, `expo-notes` or `expo-development-notes` where available.
+or `notes-postgres`. Use `1.2.2` for `expo-notes` and `expo-development-notes`.
 Older explicit versions remain reproducible. Existing checkouts need reviewed
 source changes and keep their creation receipts. Never edit a published release.
 
@@ -215,7 +223,7 @@ All exact releases receive integrity and generation checks. Active quality
 releases receive full container checks. Exact retirements in
 `config/quality-template-retirements.json` require an existing active quality
 successor and a reason; missing, backward or chained retirements fail validation.
-All eleven families have patched `1.2.1` successors. Existing project adoption
+Each retired version points directly to its active successor. Existing project adoption
 requires a separate reviewed change. Superseded releases retain historical
 generation coverage. Newest unclassified releases fail matrix enumeration. The pinned workflow runs metadata checks and
 the full quality matrix on relevant changes, weekly and on manual dispatch.
@@ -228,7 +236,7 @@ Never prune the shared container store. Images are reusable check caches.
 For an explicitly unpublished successor release only:
 
 ```bash
-python scripts/seal-quality-releases.py --version 1.2.1 --baseline origin/main
+python scripts/seal-quality-releases.py --version 1.2.2 --baseline origin/main
 git add config/templates templates/apps/releases scripts
 python scripts/check-template-releases.py --baseline origin/main
 ```

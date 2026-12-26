@@ -13,7 +13,7 @@ SPEC.loader.exec_module(mobile)
 class DiagnosticsTests(unittest.TestCase):
     def test_generated_workflow_selects_runner_before_artifact_upload(self):
         import yaml
-        workflow = yaml.safe_load((ROOT/'templates/apps/releases/expo-react-native/1.2.1/.github/workflows/quality.yml').read_text())
+        workflow = yaml.safe_load((ROOT/'templates/apps/releases/expo-react-native/1.2.2/.github/workflows/quality.yml').read_text())
         self.assertEqual(mobile.generated_script(workflow), 'python3 checks/gptclaw_quality.py verify --engine docker')
 
     def test_failure_excerpt_is_bounded_and_redacts_secret(self):

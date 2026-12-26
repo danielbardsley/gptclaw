@@ -16,3 +16,12 @@
   Test the mobile patch restrictions, preview copies and native archives.
 - [x] Confirm complete generation, matrix and private integrations on `4f8418e`.
   See [acceptance](acceptance.md) for the separate host profile repair.
+
+## Parser repair on PR #143
+
+- [x] Reproduce #139 and publish the static and four Expo successors in
+  the review branch. Preserve all earlier release bytes.
+- [x] Check both jsdom override selectors, exact patch validation, historical
+  generation routing and the release catalogue against the merged baseline.
+- [ ] Confirm the [quality matrix and private application checks](https://github.com/danielbardsley/gptclaw/pull/143/checks)
+  before merge. Record the final runs on the PR.

@@ -124,6 +124,24 @@ class DependencyTests(unittest.TestCase):
         with self.assertRaises(app.AppError):
             deps.validate_workspace({**workspace, 'minimumReleaseAgeExclude': ['node-forge@*']}, policy, mobile=True)
 
+    def test_parser_upgrade_is_limited_to_reviewed_jsdom_parents(self):
+        root = Path(app.create('parser-app', template='expo-react-native', template_version='1.2.2')['root'])
+        context = deps.context(root)
+        workspace = deps.yaml_documents(context['files']['pnpm-workspace.yaml'])[0]
+        self.assertEqual(workspace['overrides'], deps.MOBILE_PARSER_OVERRIDES)
+        self.assertEqual(context['hashes'][deps.MOBILE_PATCH_FILE], deps.MOBILE_PATCH_SHA256)
+        lock = deps.yaml_documents(context['files']['pnpm-lock.yaml'], 2)[1]
+        self.assertEqual([key for key in lock['packages'] if key.startswith('parse5@')], ['parse5@8.1.1'])
+        for parent in ('jsdom@20.0.3', '@types/jsdom@20.0.1'):
+            scoped = parent + '>parse5'
+            for change in ({scoped: '7.3.0'}, {scoped: '*'}, {'parse5': '8.1.1'}):
+                overrides = {**workspace['overrides'], **change}
+                with self.subTest(change=change), self.assertRaises(app.AppError):
+                    deps.validate_workspace({**workspace, 'overrides': overrides}, context['policy'], mobile=True)
+        with self.assertRaises(app.AppError):
+            deps.validate_workspace(workspace, context['policy'])
+        self.assertFalse(self.calls)
+
     def test_mobile_patch_requires_exact_workspace_lock_and_file(self):
         root = Path(app.create('patched-app', template='expo-react-native', template_version='1.2.1')['root'])
         context = deps.context(root)

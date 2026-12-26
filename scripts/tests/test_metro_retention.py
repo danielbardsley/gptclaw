@@ -79,7 +79,7 @@ class RetentionTests(unittest.TestCase):
 
     def test_exact_patch_is_retained_and_tampering_rejected(self):
         name = retention.deps.MOBILE_PATCH_FILE
-        released = app.REPO/'templates/apps/releases/expo-react-native/1.2.1'/name
+        released = app.REPO/'templates/apps/releases/expo-react-native/1.2.2'/name
         (self.root/name).write_bytes(released.read_bytes())
         self.inventory = spike.source_inventory(self.root)
         _, view = self.view()
