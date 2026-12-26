@@ -4,62 +4,86 @@
     {
       "template": "expo-development",
       "version": "1.0.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
     },
     {
       "template": "expo-development",
       "version": "1.2.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-development",
+      "version": "1.2.1",
+      "successor": "1.2.2",
+      "reason": "Resolve GHSA-wp8c-jm64-5g84 in parse5. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-development-notes",
       "version": "1.0.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
     },
     {
       "template": "expo-development-notes",
       "version": "1.1.1",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-development-notes",
       "version": "1.2.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-development-notes",
+      "version": "1.2.1",
+      "successor": "1.2.2",
+      "reason": "Resolve GHSA-wp8c-jm64-5g84 in parse5. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-notes",
       "version": "1.1.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
     },
     {
       "template": "expo-notes",
       "version": "1.1.1",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-notes",
       "version": "1.2.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-notes",
+      "version": "1.2.1",
+      "successor": "1.2.2",
+      "reason": "Resolve GHSA-wp8c-jm64-5g84 in parse5. Retain exact generation and integrity coverage."
     },
     {
       "template": "expo-react-native",
       "version": "1.1.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
     },
     {
       "template": "expo-react-native",
       "version": "1.2.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve mobile audit findings in cross-spawn, ws and decode-uri-component. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "expo-react-native",
+      "version": "1.2.1",
+      "successor": "1.2.2",
+      "reason": "Resolve GHSA-wp8c-jm64-5g84 in parse5. Retain exact generation and integrity coverage."
     },
     {
       "template": "fastapi",
@@ -112,14 +136,20 @@
     {
       "template": "nextjs-static",
       "version": "1.0.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Superseded vulnerable dependency graph; retain immutable generation/integrity coverage. Patched successor retains full security, quality and defect-rejection gates."
     },
     {
       "template": "nextjs-static",
       "version": "1.2.0",
-      "successor": "1.2.1",
+      "successor": "1.2.2",
       "reason": "Resolve cross-spawn advisories. Retain exact generation and integrity coverage."
+    },
+    {
+      "template": "nextjs-static",
+      "version": "1.2.1",
+      "successor": "1.2.2",
+      "reason": "Resolve GHSA-wp8c-jm64-5g84 in parse5. Retain exact generation and integrity coverage."
     },
     {
       "template": "notes",

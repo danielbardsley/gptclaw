@@ -22,6 +22,11 @@ NAME_RE = r'(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*'
 # Reviewed mobile-only security repair, SPEC-051. Never accept arbitrary overrides.
 LEGACY_MOBILE_OVERRIDES = {'node-forge': '1.4.1', 'zod@3.25.76': '4.6.7'}
 MOBILE_SECURITY_OVERRIDES = {'decode-uri-component@0.2.2': '0.5.1', 'node-forge': '1.4.5', 'zod@3.25.76': '4.6.7'}
+MOBILE_PARSER_OVERRIDES = {
+    **MOBILE_SECURITY_OVERRIDES,
+    'jsdom@20.0.3>parse5': '8.1.1',
+    '@types/jsdom@20.0.1>parse5': '8.1.1',
+}
 # query-string 7 uses require(). The fixed decoder exposes its function as the ESM default.
 MOBILE_PATCH_PACKAGE = 'query-string@7.1.3'
 MOBILE_PATCH_FILE = 'query-string-7.1.3.patch'
@@ -172,9 +177,10 @@ def validate_package(value, p):
 
 
 def validate_mobile_overrides(value, mobile, *, lock=False):
+    patched = (MOBILE_SECURITY_OVERRIDES, MOBILE_PARSER_OVERRIDES)
     if 'overrides' in value:
-        check(mobile and value['overrides'] in (LEGACY_MOBILE_OVERRIDES, MOBILE_SECURITY_OVERRIDES))
-    if value.get('overrides') == MOBILE_SECURITY_OVERRIDES:
+        check(mobile and value['overrides'] in (LEGACY_MOBILE_OVERRIDES, *patched))
+    if value.get('overrides') in patched:
         expected = MOBILE_PATCH_SHA256 if lock else MOBILE_PATCH_FILE
         check(value.get('patchedDependencies') == {MOBILE_PATCH_PACKAGE: expected})
     else:

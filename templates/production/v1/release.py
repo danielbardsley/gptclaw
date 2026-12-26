@@ -27,6 +27,7 @@ from launch import (
     fresh,
     read,
     require,
+    unique,
 )
 
 API = "https://app.terraform.io/api/v2"
@@ -40,6 +41,34 @@ def safe_id(value, prefix):
         "invalid provider identity",
     )
     return value
+
+
+def managed_count(workspace, state):
+    """Count managed instances, including terraform_data, from state-version metadata only."""
+    rows = state["attributes"].get("resources")
+    if rows is None:
+        return workspace["attributes"]["resource-count"]
+    require(isinstance(rows, list) and all(
+        isinstance(row["type"], str) and type(row["count"]) is int and row["count"] >= 0 for row in rows
+    ), "invalid state resource metadata")
+    return sum(row["count"] for row in rows if not row["type"].startswith("data."))
+
+
+def check_operation(operation, rid):
+    """Reject missing apply IDs before a run-held lock can obscure the cause."""
+    require(operation in {"plan", "apply", "observe"}, "unexpected operation")
+    if operation == "plan":
+        require(rid == "", "plan requires an empty HCP run ID")
+    if operation == "apply":
+        require(rid, "apply requires the exact HCP run ID")
+    if rid:
+        safe_id(rid, "run")
+
+
+def observation_id(remote, workspace, key, rid):
+    matches = remote.lookup(workspace, key)
+    require(len(matches) == 1 and (not rid or matches[0]["id"] == rid), "unknown operation")
+    return safe_id(matches[0]["id"], "run")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -82,12 +111,30 @@ def request(method, url, data=None, token=None):
 
 
 class Remote:
-    def __init__(self, token):
+    def __init__(self, token, *, minimum_interval=0, read_only=False, expires_at=None):
         self.token = token
+        self.read_only = read_only
+        self.minimum_interval = minimum_interval
+        self.next_request = 0
+        self.expires_at = dt.datetime.fromisoformat(expires_at) if expires_at is not None else None
+
+    def _before_write(self):
+        require(not self.read_only, "read-only HCP client")
+        if self.expires_at is not None:
+            require(dt.datetime.now(dt.UTC) < self.expires_at, "registration window closed before write")
 
     def api(self, path, payload=None):
+        require(not self.read_only or (self.token and payload is None), "closed or read-only HCP client")
+        # Pace requests in Free registration. Never retry an uncertain mutation.
+        if self.minimum_interval:
+            wait = self.next_request - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            self.next_request = time.monotonic() + self.minimum_interval
+        if payload is not None:
+            self._before_write()
         raw = request("GET" if payload is None else "POST", API + path, payload, self.token)
-        return json.loads(raw) if raw else {}
+        return json.loads(raw, object_pairs_hook=unique) if raw else {}
 
     def lookup(self, workspace, key):
         query = urlencode({"search[basic]": key, "page[size]": 100})
@@ -102,6 +149,7 @@ class Remote:
             {"data": {"type": "configuration-versions", "attributes": attrs}},
         )["data"]
         cid = safe_id(cv["id"], "cv")
+        self._before_write()
         request("PUT", cv["attributes"]["upload-url"], payload)
         for _ in range(20):
             status = self.api(f"/configuration-versions/{cid}")["data"]["attributes"]["status"]
@@ -179,6 +227,10 @@ def archive(root, config, *, initial=False):
 def confirm_archive(remote, run, files):
     cid = safe_id(run["relationships"]["configuration-version"]["data"]["id"], "cv")
     raw = request("GET", f"{API}/configuration-versions/{cid}/download", token=remote.token)
+    check_archive(raw, files)
+
+
+def check_archive(raw, files):
     pending = dict(files)
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive_file:
         for member in archive_file:
@@ -373,23 +425,34 @@ def verify_product(plan, record, config, reg_sha, now, *, single_operator=False)
         require(slots[config["migration"]["slot"]] == candidate, "wrong migration image")
 
 
-def validate_run(run, workspace, message, now):
+def check_run_scope(run, workspace, message):
     a = run["attributes"]
     require(
         run["relationships"]["workspace"]["data"]["id"] == workspace
         and a["message"] == message
         and a["source"] == "tfe-api"
-        and a["status"] in {"planned", "policy_checked", "cost_estimated", "post_plan_completed"}
-        and a["actions"]["is-confirmable"]
-        and not a["auto-apply"]
-        and not a["is-destroy"]
+        and a["auto-apply"] is False
+        and a["is-destroy"] is False
         and not a.get("plan-only")
+        and not a.get("allow-config-generation")
+        and not a.get("allow-empty-apply")
+        and not a.get("save-plan")
         and not a.get("invoke-action-addrs")
         and not a.get("target-addrs")
         and not a.get("replace-addrs")
         and not a.get("variables")
         and not a.get("refresh-only")
         and a.get("refresh") is True,
+        "run does not match the approved request",
+    )
+
+
+def validate_run(run, workspace, message, now):
+    check_run_scope(run, workspace, message)
+    a = run["attributes"]
+    require(
+        a["status"] in {"planned", "policy_checked", "cost_estimated", "post_plan_completed"}
+        and a["actions"]["is-confirmable"] is True,
         "run is not the expected confirmable plan",
     )
     fresh(a["created-at"], now, 3600)
@@ -447,9 +510,10 @@ def current_main(repo):
     require(head == os.environ["GITHUB_SHA"], "main changed")
 
 
-def inspect_workspace(remote, root, workspace, *, initial=False, empty=False, lock_run=None):
-    org = os.environ["HCP_ORG"]
-    name = os.environ["HCP_WORKSPACE"]
+def inspect_workspace(remote, root, workspace, *, initial=False, empty=False, lock_run=None,
+                      org=None, name=None, details=False):
+    org = os.environ["HCP_ORG"] if org is None else org
+    name = os.environ["HCP_WORKSPACE"] if name is None else name
     require(re.fullmatch(r"[\w-]+", org) and re.fullmatch(r"[\w-]+", name), "invalid workspace")
     info = remote.api(f"/organizations/{org}/workspaces/{name}")["data"]
     a = info["attributes"]
@@ -460,23 +524,17 @@ def inspect_workspace(remote, root, workspace, *, initial=False, empty=False, lo
             lock_run and lock_run == current == owner.get("id") and owner.get("type") == "runs",
             "workspace locked by a different identity",
         )
-    require(
-        info["id"] == workspace
-        and a["execution-mode"] == "remote"
-        and a["auto-apply"] is False
-        and a["working-directory"] == root
-        and a["terraform-version"] == "1.16.5"
-        and not a.get("vcs-repo"),
-        "ineligible workspace",
-    )
+    require(info["id"] == workspace, "wrong workspace ID")
+    require(a.get("execution-mode") == "remote", "workspace execution mode must be remote")
+    require(a.get("auto-apply") is False, "disable workspace auto-apply")
+    require(a.get("working-directory") == root, "wrong Terraform working directory")
+    require(a.get("terraform-version") == "1.16.5", "wrong Terraform version, require 1.16.5")
+    require(not a.get("vcs-repo"), "workspace must have no VCS connection")
     if initial:
-        require(
-            a["global-remote-state"] is False
-            and a.get("project-remote-state", False) is False
-            and a["allow-destroy-plan"] is False
-            and a.get("auto-apply-run-trigger", False) is False,
-            "initial workspace must have private state and manual non-destroy runs",
-        )
+        require(a.get("global-remote-state") is False, "disable global state sharing")
+        require(a.get("project-remote-state", False) is False, "disable project state sharing")
+        require(a.get("allow-destroy-plan") is False, "disable Allow destroy plans")
+        require(a.get("auto-apply-run-trigger", False) is False, "disable run trigger auto-apply")
         consumers = remote.api(f"/workspaces/{workspace}/relationships/remote-state-consumers")
         require(consumers["data"] == [], "unexpected remote state sharing")
         if empty:
@@ -485,14 +543,14 @@ def inspect_workspace(remote, root, workspace, *, initial=False, empty=False, lo
                 and info["relationships"]["current-state-version"]["data"] is None,
                 "initial apply requires empty state",
             )
-    return current
+    return info if details else current
 
 
 def observe(remote, rid, workspace, key):
     for _ in range(30):
         run = remote.api("/runs/" + rid)["data"]
         require(
-            run["relationships"]["workspace"]["data"]["id"] == workspace
+            run["id"] == rid and run["relationships"]["workspace"]["data"]["id"] == workspace
             and run["attributes"]["message"].startswith(key + " "),
             "wrong operation",
         )
@@ -527,6 +585,7 @@ def observe(remote, rid, workspace, key):
 
 
 def execute(remote, operation, target, request_id, rid):
+    check_operation(operation, rid)
     repo = os.environ["GITHUB_REPOSITORY"]
     profile = os.environ.get("RELEASE_PROFILE")
     public_foundation = profile == "gptclaw-foundation"
@@ -557,11 +616,12 @@ def execute(remote, operation, target, request_id, rid):
         record, config = sole_operator.foundation_records(directory, request_id, raw)
     workspace = safe_id(os.environ["HCP_WORKSPACE_ID"], "ws")
     key = f"launch-{request_id}"
-    current = inspect_workspace(remote, root, workspace)
-    matches = remote.lookup(workspace, key)
     if operation == "observe":
-        require(len(matches) == 1 and (not rid or matches[0]["id"] == rid), "unknown operation")
-        return observe(remote, safe_id(matches[0]["id"], "run"), workspace, key)
+        rid = observation_id(remote, workspace, key, rid)
+    current = inspect_workspace(remote, root, workspace, lock_run=rid or None)
+    if operation == "observe":
+        return observe(remote, rid, workspace, key)
+    matches = remote.lookup(workspace, key)
     current_main(repo)
     require(os.environ["GITHUB_RUN_ATTEMPT"] == "1", "reconcile before retry")
     if not public_foundation:
@@ -648,10 +708,12 @@ def execute(remote, operation, target, request_id, rid):
         verify_policy(remote, run, root)
         summary = digest(review)
         current_main(repo)
-        require(inspect_workspace(remote, root, workspace) == rid, "workspace changed")
-        validate_run(
-            remote.api("/runs/" + rid)["data"], workspace, message, dt.datetime.now(dt.UTC)
-        )
+        require(inspect_workspace(remote, root, workspace, lock_run=rid) == rid, "workspace changed")
+        latest = remote.api("/runs/" + rid)["data"]
+        validate_run(latest, workspace, message, dt.datetime.now(dt.UTC))
+        require(run["id"] == latest["id"] == rid, "wrong HCP run ID")
+        for field in ("plan", "configuration-version"):
+            require(latest["relationships"][field] == run["relationships"][field], "plan changed")
         remote.api("/runs/" + rid + "/actions/apply", {"comment": "Verified release " + summary})
     print("HCP run", rid, flush=True)
     return observe(remote, rid, workspace, key)

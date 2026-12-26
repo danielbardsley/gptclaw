@@ -1,0 +1,62 @@
+name: Register a production project
+run-name: Registration ${{ inputs.operation }} ${{ inputs.request_id }} ${{ inputs.target_sha256 }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [plan, observe, apply]
+        required: true
+      request_id:
+        type: string
+        required: true
+        description: Opaque request ID from the registration helper
+      target_sha256:
+        type: string
+        required: true
+        description: Private request fingerprint
+      review:
+        type: string
+        required: false
+        description: Fingerprint of the reviewed plan for confirmation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-account-foundation
+  cancel-in-progress: false
+
+jobs:
+  registration:
+    if: >-
+      vars.REGISTRATION_ENABLED == 'true' &&
+      vars.INITIAL_FOUNDATION != 'true' && vars.BOOTSTRAP_ENABLED != 'true' && vars.PUBLIC_FOUNDATION != 'true' &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' &&
+      github.repository_id == '1358399482' && github.event.repository.name == 'gptclaw' &&
+      !github.event.repository.private && !github.event.repository.fork &&
+      github.actor_id == '8332832' && github.actor_id == github.repository_owner_id
+    environment: foundation-registration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Reconcile the private request and one exact run
+        working-directory: templates/production/v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENROLMENT_REQUEST: ${{ secrets.ENROLMENT_REQUEST }}
+          ENROLMENT_HCP_TOKEN: ${{ secrets.ENROLMENT_HCP_TOKEN }}
+          ENROLMENT_INVENTORY_SHA256: ${{ vars.ENROLMENT_INVENTORY_SHA256 }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          TARGET_SHA256: ${{ inputs.target_sha256 }}
+          OPERATION: ${{ inputs.operation }}
+          REVIEW: ${{ inputs.review }}
+        run: python3 -B registration.py

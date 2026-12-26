@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "generation": 0,
+  "account_id": "111122223333",
+  "region": "us-east-1",
+  "organization": "Example",
+  "parent_zone": "example.invalid",
+  "zone_id": "ZEXAMPLE",
+  "budget_usd": 100,
+  "capacity": {
+    "vpc": 5,
+    "addresses": 5,
+    "alb": 5,
+    "rds": 5,
+    "compute": 5,
+    "certificates": 5,
+    "mail": 5
+  },
+  "reserved_cidrs": [
+    "10.0.0.0/16",
+    "10.1.0.0/16"
+  ],
+  "retired": [
+    "retired"
+  ],
+  "projects": {}
+}

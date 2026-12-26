@@ -2,7 +2,12 @@
 
 For an empty account foundation on HCP Terraform Free, start with
 [initial setup](initial/README.md). It establishes trust and an account
-budget only. Product enrollment requires further authorization.
+budget only. To continue those two states, see [project registration](../../../runbooks/register-production-project.md)
+and [deployment by push](../../../runbooks/deploy-enrolled-project.md).
+This [SPEC-055 profile](../../../docs/055-project-enrolment/spec.md) is in
+review. Live enrolment requires separate authorisation. It covers only a
+service log group and revision tag. The wider service workflows below
+have different prerequisites.
 
 Use this pattern to build a new public deployment from reviewed application
 source. The EC2 development instance, preview address, volumes, credentials and

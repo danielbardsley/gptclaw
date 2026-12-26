@@ -1,0 +1,37 @@
+{
+  "account": {
+    "alert_email": "owner@example.invalid",
+    "administrator_arn": "arn:aws:iam::111122223333:user/operator"
+  },
+  "selected": "alpha",
+  "hcp_used": 24,
+  "other_growth": 10,
+  "project": {
+    "repository": "example",
+    "github_owner": "operator",
+    "owner_id": 8332832,
+    "operator_id": 8332832,
+    "repository_id": 123,
+    "publisher_app_id": 570,
+    "installation_id": 610,
+    "hcp_installation_id": "ghain-Example",
+    "notification_user_id": "user-Example",
+    "subject": "repo:operator@8332832/example@123:ref:refs/heads/main",
+    "publisher_workflow": "operator/gptclaw/.github/workflows/enrolment-publish.yml@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key_version": 1,
+    "hcp_app_id": 901,
+    "hcp_bot_id": 902,
+    "domain": "alpha",
+    "cidr": "10.2.0.0/16",
+    "allocation_usd": 20,
+    "peak": {
+      "vpc": 1,
+      "addresses": 1,
+      "alb": 1,
+      "rds": 1,
+      "compute": 1,
+      "certificates": 1,
+      "mail": 1
+    }
+  }
+}

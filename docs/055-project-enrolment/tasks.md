@@ -1,54 +1,50 @@
 # Tasks 055 · First production enrolment
 
-**Draft · 21 December 2026 · Project owner** · [Specification](spec.md) · [Technical design](technical-design.md)
+**Implementation in review · Project owner** · [Specification](spec.md) · [Technical design](technical-design.md) · [Evidence](acceptance.md)
 
-## Prepare and prove the path
+## Implementation and live proof
+
+Follow the [project owner's decision of 21 December 2026 ET](spec.md#branch-decision).
+Keep existing protections. No new ruleset, direct-push denial test, paid
+plan or second reviewer is required. Live access and production changes
+remain separate from code review.
 
 - [x] **EN-T01 · Baseline**. Reconcile [the first two applies](../054-production-launch/acceptance.md#initial-account-on-hcp-terraform-free)
-  and operator-confirmed credential removal. Identify the Free plan and
-  release workflow gaps. Scope the private project under its existing
-  plan. Draft only. No implementation, spend or live access authorised.
-- [ ] **EN-T02 · Feasibility first**. Review the proposal, writer trust,
-  costs and named access with the project owner. Verify private GitHub
-  branch rules and App eligibility, provider support, HCP Free headroom,
-  identity claims, service ownership and administrative credential scope.
-  Estimate registration and recurring cost, including Secrets Manager,
-  ECR scanning and any GitHub subscription. If enforcement is unavailable,
-  report the precise prerequisite before building the rest. **EN-02 → EN-AC02**
-- [ ] **EN-T03 · Continue existing state**. After implementation approval,
-  build the account configuration packager, guided preflight and serialised
-  plan, exact confirmation and observation path. Exercise it first on
-  synthetic existing state. With scoped live authority, verify the two
-  baseline plans, budget and prior apply identities. Check effective grants
-  and denials, preserve private evidence and read the Dev marker. Keep
-  budget email receipt pending until observed. Do not manufacture spend.
-  **EN-01, EN-05 → EN-AC01, EN-AC05**
-- [ ] **EN-T04 · Prove restricted publication**. Implement the pinned
-  publisher, private workflow and Terraform-managed repository and workspace
-  bindings. Provide one setup guide that handles consent, checks each saved
-  setting, tracks progress and removes temporary access on interruption.
-  In the authorised private repository demonstrate direct push rejection,
-  verified publication and automatic HCP processing of an inert change.
-  Verify terminal apply correlation and fail closed on missing or stale
-  results. Require this proof before product mutation rights. **EN-02 → EN-AC02**
-- [ ] **EN-T05 · Enrol**. Validate the full registry and an additional
-  synthetic neighbour. Review exact permission and state diffs. Provision
-  only the selected project's access, reservations, registry and bindings.
-  Confirm identity, project isolation and inventory. Revoke temporary
-  access and test loss of access.
-  **EN-01, EN-02, EN-03 → EN-AC01, EN-AC02, EN-AC03**
-- [ ] **EN-T06 · Demonstrate twice**. From private main, create the future
-  log group, then change only its revision tag in a fresh run. Record the
-  action count, roles, source, branch head, HCP events, live readback and
-  unchanged Dev. Require zero operator credential steps. Exercise dropped
-  receipts, read-only denials, a forward recovery and refresh with no
-  change. Recheck the account roots during authorised verification, never
-  as part of everyday deployments. **EN-04, EN-05 → EN-AC04, EN-AC05**
-- [ ] **EN-T07 · Handover**. Deliver the registration and deployment
-  runbooks, access rotation, stop and recovery instructions. Record private
-  evidence and costs per criterion, public sanitised status, PRs, CI,
-  remaining limits and project owner acceptance. Reconcile T05f separately.
-  Update the catalogue only to the state demonstrated. **EN-01–05 → EN-AC01–05**
+  and owner-confirmed removal of temporary credentials. Identify the gaps
+  in ongoing access. **EN-01 → EN-AC01**
+- [x] **EN-T02 · Feasibility**. Document [costs](costs.md), scoped App
+  permissions and owner trust. Implement the inert integration trial and
+  result checks before any product AWS write grant. **EN-02 → EN-AC02**
+  - [ ] Verify actual HCP capacity, App consent, GitHub OIDC claims,
+    AWS quotas, issuer ownership and administrative scope privately.
+- [x] **EN-T03 · Continue existing state**. Package complete roots, check
+  workspace and state identity, verify the exact plan, confirm by receipt
+  and recover an uncertain response by observation. **EN-01, EN-05 → EN-AC01, EN-AC05**
+  - [ ] Verify live baseline no-change plans, Dev marker, role identities
+    and budget privately. Keep T05f pending until alert delivery is observed.
+- [x] **EN-T04 · Publication**. Add the pinned publisher, private push
+  caller, App and workspace bindings, credential cleanup and check for
+  an exact HCP result. Isolate the source under `enrolment/product/` and
+  publish only `product/` on the generated branch. **EN-02 → EN-AC02**
+  - [ ] Trace an owner push to `release/production` through Actions to
+    the generated `terraform/production` commit. Match its SHA to exactly
+    one automatic HCP marker update, workspace, run ID and trusted terminal
+    result. Verify failure and recovery before enabling AWS writes.
+- [x] **EN-T05 · Enrolment**. Validate the private inventory and a second
+  synthetic project. Stage separate build, deployment and readback roles,
+  immutable registry, reservations and private bindings. **EN-03 → EN-AC03**
+  - [ ] Enrol the selected private project, verify real isolation,
+    reconcile AWS and HCP inventory and revoke temporary access.
+- [x] **EN-T06 · Demonstration path**. Implement initial log group,
+  tag update, readback, refresh and forward recovery. **EN-04, EN-05 → EN-AC04, EN-AC05**
+  - [ ] With setup credentials gone, exercise both deployments, dropped
+    receipts, non-sensitive denied reads, recovery and clean refreshes.
+    Confirm unchanged Dev and independently recheck the two account roots.
+- [x] **EN-T07 · Handover**. Provide the [registration](../../runbooks/register-production-project.md)
+  and [deployment](../../runbooks/deploy-enrolled-project.md) procedures,
+  rotation constraints and verification record. **EN-01–05 → EN-AC01–05**
+  - [ ] Record private evidence, CI, final costs and owner acceptance
+    before marking the feature delivered.
 
 ## Verification for implementation
 
@@ -61,8 +57,4 @@ records free of credentials, Terraform state, plan bodies and private names.
 |---|---|
 | Local and CI | In each affected root under Terraform 1.16.5 run `terraform fmt -check -recursive`, `terraform init -backend=false -input=false -lockfile=readonly`, `terraform validate` and `terraform test` with reviewed mock fixtures. From the repository root run `./scripts/check-repository.sh` and `git diff --check`. Keep existing policy and pilot jobs. |
 | Contracts | Run `python3 -B -m unittest discover -s scripts/tests -p 'test_production_*.py'` and `python3 -B -m unittest discover -s templates/production/v1/bootstrap/tests`. Cover stale/duplicate requests, blank IDs, expired access, lock ownership, state sharing, changed inputs, no-op status, collisions, redaction, replacement and loss of response. Test the selected product's own adapter and CI separately. |
-| Live proof | Verify the app identity and rules before activation. Test non-publisher, wrong repo/ref and stale release rejection. Check real denied reads on authorised non-sensitive targets. Use policy simulation and fixtures for prohibited writes. Record AWS and HCP evidence separately. Neither mocks nor a speculative plan prove an apply. |
-
-The initial baseline and the draft are the only completed items.
-Do not wait for unrelated starter fixes to write the spec. Preserve existing
-security checks on any build that uses those dependencies.
+| Live proof | Verify App identity and both branch tips before activation. Test wrong workflow, wrong repo/ref and stale release rejection by the publisher. Check real denied reads on authorised non-sensitive targets. Use policy simulation and fixtures for prohibited writes. Record AWS and HCP evidence separately. Neither mocks nor a speculative plan prove an apply. |

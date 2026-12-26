@@ -1,0 +1,94 @@
+name: Publish the enrolled root
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  statuses: read
+  checks: read
+  id-token: write
+
+concurrency:
+  group: production-${{ github.repository_id }}
+  cancel-in-progress: false
+
+env:
+  ENROLMENT_SHA256: ${{ vars.ENROLMENT_SHA256 }}
+  ENROLMENT_BINDING_SHA256: ${{ vars.ENROLMENT_BINDING_SHA256 }}
+  PUBLISHER_ROLE_ARN: ${{ vars.PUBLISHER_ROLE_ARN }}
+  PUBLISHER_SECRET_ARN: ${{ vars.PUBLISHER_SECRET_ARN }}
+  READBACK_ROLE_ARN: ${{ vars.READBACK_ROLE_ARN }}
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/production' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      release: ${{ steps.send.outputs.release }}
+      operation: ${{ steps.send.outputs.operation }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Check caller, registration, current source and previous result
+        id: scope
+        env:
+          KIT_REF: ${{ job.workflow_ref }}
+          KIT_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B templates/production/v1/publisher.py preflight
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          aws-region: ${{ steps.scope.outputs.region }}
+          allowed-account-ids: ${{ steps.scope.outputs.account }}
+          role-to-assume: ${{ vars.PUBLISHER_ROLE_ARN }}
+          role-session-name: publisher-${{ github.run_id }}
+          role-duration-seconds: 900
+          unset-current-credentials: true
+      - name: Publish once, revoke the installation token and observe
+        id: send
+        env:
+          KIT_REF: ${{ job.workflow_ref }}
+          KIT_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_TIP: ${{ steps.scope.outputs.previous }}
+        run: python3 -B templates/production/v1/publisher.py publish
+
+  readback:
+    if: needs.publish.outputs.operation == 'deploy' || needs.publish.outputs.operation == 'refresh'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Revalidate private registration and exact release
+        id: scope
+        env:
+          KIT_REF: ${{ job.workflow_ref }}
+          KIT_SHA: ${{ job.workflow_sha }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.publish.outputs.release }}
+        run: python3 -B templates/production/v1/publisher.py readback
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          aws-region: ${{ steps.scope.outputs.region }}
+          allowed-account-ids: ${{ steps.scope.outputs.account }}
+          role-to-assume: ${{ vars.READBACK_ROLE_ARN }}
+          role-session-name: readback-${{ github.run_id }}
+          role-duration-seconds: 900
+          unset-current-credentials: true
+      - name: Verify the log group using the independent metadata reader
+        env:
+          RELEASE_SHA: ${{ needs.publish.outputs.release }}
+        run: python3 -B templates/production/v1/publication.py readback "$RUNNER_TEMP/registration.json" "$RELEASE_SHA"

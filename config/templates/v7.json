@@ -3155,6 +3155,251 @@
         }
       ],
       "digest": "f7c167129184a94e0bfb300a2ce3796d021a970cfeeccaa34d6c30b462e57992"
+    },
+    {
+      "id": "expo-notes",
+      "version": "1.2.2",
+      "description": "Fieldnotes: polished native notes with an explicit private Python backend.",
+      "kind": "mobile",
+      "provider": "expo-notes-v1",
+      "manifest_schema": 9,
+      "catalogue_schema": 7,
+      "stack": [
+        "React Native",
+        "Expo SDK 57",
+        "Expo Router",
+        "TypeScript"
+      ],
+      "toolchain": {
+        "schema_version": 1,
+        "profile": "node-pnpm",
+        "profile_version": 1,
+        "versions": {
+          "node": "24.21.0",
+          "pnpm": "12.10.1"
+        }
+      },
+      "data": "none",
+      "exposure": "none",
+      "substitutions": [
+        "project-id",
+        "project-name",
+        "mobile-identity"
+      ],
+      "mobile_profile_digest": "3effbab934fc15169e01bb51e9d988846a0fd1006b825159c3d1166d42f8f7fa",
+      "files": [
+        {
+          "source": ".github/dependabot.yml",
+          "output": ".github/dependabot.yml",
+          "sha256": "32700bff2e45e68d72a1951d6b44c96eea9c32fcd810749988446b8815766507"
+        },
+        {
+          "source": ".github/workflows/quality.yml",
+          "output": ".github/workflows/quality.yml",
+          "sha256": "f244a9f38545ec8effc2e48f5e222cf272d05b0920a4fe74958a7bf9c61e7877"
+        },
+        {
+          "source": ".gitignore",
+          "output": ".gitignore",
+          "sha256": "37c724dfa799a7782ebec03d66b3471673d2b90ffee726329b0fea398af28467"
+        },
+        {
+          "source": ".prettierignore",
+          "output": ".prettierignore",
+          "sha256": "29c98a6cf8cd56149ebf809c0a0b9d4f5cd57977a0a1d7a26194574239139f82"
+        },
+        {
+          "source": ".prettierrc.json",
+          "output": ".prettierrc.json",
+          "sha256": "32dcd743a0ffca59a737c87abcfcc3f57a0cede5cedb6a8b1b68d32a3b6d4506"
+        },
+        {
+          "source": "AGENTS.md",
+          "output": "AGENTS.md",
+          "sha256": "3d1406e1d947936256d7a23304bdc5c9c5161fbbd5d3d295851d9bc31163a3ed"
+        },
+        {
+          "source": "README.md",
+          "output": "README.md",
+          "sha256": "32887b53b99e71733e12a285aa45ea176c0397e07d0b9236cc2b7885b2e38994"
+        },
+        {
+          "source": "app.json",
+          "output": "app.json",
+          "sha256": "c60238083fbd642afeb4112d37c9fa0a61eab87a490204c8182ea38c1f92280f"
+        },
+        {
+          "source": "assets/icon.png",
+          "output": "assets/icon.png",
+          "sha256": "41c5028d232c20672121818fc63796242b6da381a985716b0a357e2eaff459bb"
+        },
+        {
+          "source": "checks/advisory-policy.json",
+          "output": "checks/advisory-policy.json",
+          "sha256": "d43efaf3934692089efc6970907256507ab8e403b697ac061775cbe5e59d7990"
+        },
+        {
+          "source": "checks/config.cjs",
+          "output": "checks/config.cjs",
+          "sha256": "823efcb92323e9d9400807f2c29266553f16f8844f29de89a8055fb8fd5fffd1"
+        },
+        {
+          "source": "checks/contract.cjs",
+          "output": "checks/contract.cjs",
+          "sha256": "eb19a0f58db47352050e9a816676508498e841a80fb3b5f2c9239702ddd5963a"
+        },
+        {
+          "source": "checks/contract.test.cjs",
+          "output": "checks/contract.test.cjs",
+          "sha256": "a61840cf9f849327f05eb56bb30dffa46641c97e550b8dcf3e06b432165542dd"
+        },
+        {
+          "source": "checks/gptclaw_quality.py",
+          "output": "checks/gptclaw_quality.py",
+          "sha256": "c6f101679f148aaf864fb84a0ffcd064d380557225c8d7ef414f138858ed997f"
+        },
+        {
+          "source": "checks/quality.cjs",
+          "output": "checks/quality.cjs",
+          "sha256": "96cad4ec5835746bc127aa62dac0254633a0fb201079fc9bc59c2d215ea8da22"
+        },
+        {
+          "source": "checks/sdk.json",
+          "output": "checks/sdk.json",
+          "sha256": "74c10448a48b49f4f46497e73aeca773d106707b72901ca3de8590a3ee83d6b8"
+        },
+        {
+          "source": "checks/security.cjs",
+          "output": "checks/security.cjs",
+          "sha256": "dc7bd3213757b04ad6e1ff31095a1f218ebba09c5c652ebde128683b8e71af84"
+        },
+        {
+          "source": "checks/security.test.cjs",
+          "output": "checks/security.test.cjs",
+          "sha256": "dec30502505f45ed081a150fae82fa787de84ae801d6d02fdfe488a8140fd663"
+        },
+        {
+          "source": "checks/toolchain/Containerfile",
+          "output": "checks/toolchain/Containerfile",
+          "sha256": "e5cd7670b43c0115a1193ac5f6ac19b5c2f39db03502123fcd8a4797652f1c3b"
+        },
+        {
+          "source": "checks/toolchain/install-pnpm.cjs",
+          "output": "checks/toolchain/install-pnpm.cjs",
+          "sha256": "43e29b1a2b518dbc37fc691f97852ec740db8eb4154b62c6d3bb816acd2b7640"
+        },
+        {
+          "source": "checks/toolchain/profile.json",
+          "output": "checks/toolchain/profile.json",
+          "sha256": "405e536e1b506787c5649164a25ff4101650f5ff8db7cddd2aca1dd0452c8608"
+        },
+        {
+          "source": "contract/openapi.json",
+          "output": "contract/openapi.json",
+          "sha256": "6bcc8d750a399275bb7845a5d2b1b7e127249baa092fb3f987f2116b93f25fcf"
+        },
+        {
+          "source": "docs/README.md",
+          "output": "docs/README.md",
+          "sha256": "f8cebd0ebe7a8431ab548bdf1f7400047eed71f7e0f6cf3878a0583eb66aa072"
+        },
+        {
+          "source": "docs/architecture.md",
+          "output": "docs/architecture.md",
+          "sha256": "7d790906c8cc17a5bf465caf338e019a4cd34b057f7da5974c561b142fe91bea"
+        },
+        {
+          "source": "docs/mobile-standards.md",
+          "output": "docs/mobile-standards.md",
+          "sha256": "b35a3c89d1401bd30e9eddee4ba6e39a582536998dd541c610b6e8a15bc57c7e"
+        },
+        {
+          "source": "docs/provenance.md",
+          "output": "docs/provenance.md",
+          "sha256": "32541ce5cb7391078fd235a7a3b61dd4d5a07ec61adc589d75522044cb002ec3"
+        },
+        {
+          "source": "docs/quality.md",
+          "output": "docs/quality.md",
+          "sha256": "6c88b3de3ad372631b5f873c7b43bf428375b80aaa6c84f513abf7c7c00c82cf"
+        },
+        {
+          "source": "eslint.config.js",
+          "output": "eslint.config.js",
+          "sha256": "ea3aa0186d01716f50de490289b4d893c4a031c682ce9cc689d4c0ae171078c5"
+        },
+        {
+          "source": "jest.config.cjs",
+          "output": "jest.config.cjs",
+          "sha256": "057e0a943d7b5c220199ee846a44d69386115c08be2ebfe815b1315a32fc9620"
+        },
+        {
+          "source": "package.json",
+          "output": "package.json",
+          "sha256": "937bd805715ae572f6da31df6aa65005c757d15e045d7a4dff9ddf9a25ea3fab"
+        },
+        {
+          "source": "pnpm-lock.yaml",
+          "output": "pnpm-lock.yaml",
+          "sha256": "f78b5e7bd2660e75fd3b59a75a57c313625af469e8f4dfc92dad068e2ec59381"
+        },
+        {
+          "source": "pnpm-workspace.yaml",
+          "output": "pnpm-workspace.yaml",
+          "sha256": "6c9cfeea433662b61a6b40e2c071594dc6caf6af9b2e03c6b74157e00523a95c"
+        },
+        {
+          "source": "quality.json",
+          "output": "quality.json",
+          "sha256": "0b1f090780f1ba48a9ada3ffa2a95c203eeaa4fcd3f908092d42be176c4c20e3"
+        },
+        {
+          "source": "query-string-7.1.3.patch",
+          "output": "query-string-7.1.3.patch",
+          "sha256": "316f904e0410a4fa5e5b3e1242425bb619c1bbf2c6a600339bf54dcdeab91942"
+        },
+        {
+          "source": "src/api/client.ts",
+          "output": "src/api/client.ts",
+          "sha256": "3edb16ffee13c1779ea87ce3b3731dbb5579b4923853256140ab8e4017cd70c5"
+        },
+        {
+          "source": "src/api/contract.ts",
+          "output": "src/api/contract.ts",
+          "sha256": "26c1d3080494532ac11da5eed3cd43be68d4f88dbed13e098433633100d8c276"
+        },
+        {
+          "source": "src/app/_layout.tsx",
+          "output": "src/app/_layout.tsx",
+          "sha256": "e5705fd8cfed450d25a63f3751f991a9f2ff0320762910412f574736f227dbac"
+        },
+        {
+          "source": "src/app/index.tsx",
+          "output": "src/app/index.tsx",
+          "sha256": "e9f56bf99d035fb5bb2c88eb35a91c64dc58193e247230b2ace1a98093aa3599"
+        },
+        {
+          "source": "src/components/Notebook.tsx",
+          "output": "src/components/Notebook.tsx",
+          "sha256": "f98eacd1f876bd92052f3d0c7a676269e09cdbb275ec66ba86995d50e05c7905"
+        },
+        {
+          "source": "tests/client.test.tsx",
+          "output": "tests/client.test.tsx",
+          "sha256": "64fb8736d9c8e12223b6078f848baf2245416b06375b8b33e37fed0d976fdf0e"
+        },
+        {
+          "source": "tests/notes.test.tsx",
+          "output": "tests/notes.test.tsx",
+          "sha256": "8fb4d45cc0f5fd710ac55ee33cad2d6683a3616aac14599f533715b4efe32b50"
+        },
+        {
+          "source": "tsconfig.json",
+          "output": "tsconfig.json",
+          "sha256": "40b81e3f7cb8e75c8891214b2553f0b50211cda2657c649e50d87c56b625dbbc"
+        }
+      ],
+      "digest": "ebd87cd75781e4fac3e938c1293d49db0fd3e94e30a60bc55630e112aa0a46a1"
     }
   ]
 }
