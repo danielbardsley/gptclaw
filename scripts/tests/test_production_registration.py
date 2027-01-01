@@ -96,6 +96,27 @@ class Registration(unittest.TestCase):
         with self.assertRaisesRegex(launch.Blocked, "stale private registry"):
             registration.validate(packet, seal, dt.datetime.now(dt.UTC))
 
+    def test_private_reservations_do_not_select_an_application_architecture(self):
+        ledger = inventory.advance(dict(self.ledger, parent_zone=None, zone_id=None), "github-issuer", "", {})
+        original = dict(self.project, peak=dict.fromkeys(self.project["peak"], 0))
+        alternate = dict(self.project, domain="reserved", cidr="10.3.0.0/16")
+        left = right = ledger
+        for phase, change in [("publisher", None), ("connect", {}), ("permit", {"workspace_id": "ws-one"}),
+                              ("registry", {}), ("activate", {})]:
+            with self.subTest(phase=phase):
+                account = self.setup["account"]
+                root, left, _, files, actions = inventory.package(
+                    left, phase, "alpha", original if change is None else change, account)
+                other, right, _, rendered, planned = inventory.package(
+                    right, phase, "alpha", alternate if change is None else change, account)
+                self.assertNotEqual(launch.digest(left), launch.digest(right))
+                self.assertEqual((other, rendered, planned), (root, files, actions))
+        first, second = (inventory.registration(record, "alpha") for record in (left, right))
+        self.assertEqual(first, second)
+        self.assertEqual(publication.files(first, "deploy", SHA, REQUEST),
+                         publication.files(second, "deploy", SHA, REQUEST))
+        self.assertTrue({"cidr", "domain", "peak", "allocation_usd"}.isdisjoint(first))
+
     def test_dns_pair_and_project_label_are_explicit(self):
         for missing in ("parent_zone", "zone_id"):
             with self.subTest(missing=missing), self.assertRaises(launch.Blocked):

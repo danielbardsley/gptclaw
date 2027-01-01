@@ -45,14 +45,24 @@ access removal still need private evidence under EN-AC01 and EN-AC02.
 ## Enrolment before domain selection
 
 Local checks passed with synthetic inputs. The production suite passed
-91 tests, with 10 bootstrap and four mail tests also passing. The account
+92 tests, with 10 bootstrap and four mail tests also passing. The account
 helper accepted two explicit JSON nulls through the simulated issuer
 registration. Both DNS choices produced identical Terraform files, expected
 actions and product registrations through activation. Tests rejected
 partial records, duplicate labels and a changed inventory fingerprint.
 The private product's nine offline checks passed with both the pinned
 publisher and the updated helper. Their connected exports matched byte
-for byte. No zone ownership, live deployment or DNS change was tested.
+for byte. Changing the reserved CIDR, label and peak allocation changed
+the private fingerprint while leaving the management configuration,
+expected actions and deployment files identical.
+
+An additional offline rehearsal used the downstream repository identity,
+reviewed publisher pin, generated exports and synthetic GitHub, HCP and
+AWS responses. The publisher entry point passed provisional publication,
+the connected marker, log creation, revision update and refresh. The
+reader observed one simulated identity and creation time throughout.
+Application files were excluded. No zone ownership, live deployment or
+DNS change was tested.
 
 ## Private evidence still needed
 

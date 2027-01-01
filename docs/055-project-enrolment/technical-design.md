@@ -95,6 +95,11 @@ A new project repeats this process with a new key. Do not clone the foundation o
    package or publisher export. Before provisioning DNS, verify ownership
    and all resulting names. Binding a deferred zone requires a separately
    reviewed inventory transition that preserves earlier reservations.
+   Keep the version 1 CIDR and peak reservations private too. They do
+   not select a network or allocate AWS services. A future shared network
+   needs a versioned transition from the accepted inventory. Preserve
+   the project identity, workspace, state and retained addresses. Leave
+   service roots and service permissions outside the enrolment publisher.
    Record approved build subject, retention and any region-wide metadata
    read. Check existing projects, retired names, Dev ranges, reserved
    rehearsal space, concurrent capacity, current AWS quotas and HCP usage.

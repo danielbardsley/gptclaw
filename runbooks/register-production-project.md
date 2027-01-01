@@ -73,6 +73,14 @@ credentials into command arguments.
    full GptClaw commit SHA. Use key version 1. Never put credentials in
    either JSON file. Recheck capacity before every resumed window.
 
+The version 1 project `cidr` is a private address reservation only.
+Keep it distinct from Dev, other projects and rehearsal space. It never
+selects or creates a VPC. A zero peak means no capacity is allocated for
+that service. Neither the label nor any capacity reservation grants
+permission to deploy a service. Retain the private record unchanged for
+any later reviewed migration to shared infrastructure. Preserve the
+existing marker, indexed log group, registry, workspace and project ID.
+
 ```sh
 python3 -B templates/production/v1/enrol.py preflight /absolute/private/directory OWNER/gptclaw
 ```
@@ -185,7 +193,7 @@ expected at any phase.
 
 | Selection | Expected effect and next action |
 |---|---|
-| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. For the first project verify 14 and 2 retained addresses respectively, including the unchanged budget and every recipient. Selecting `github-issuer` or `publisher` runs missing checks automatically. |
+| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. Before the first project expect 14 bootstrap addresses with an external or absent GitHub issuer, or 15 after creating it here. Verify both foundation addresses including the unchanged budget and every recipient. Selecting `github-issuer` or `publisher` runs missing checks automatically. |
 | `publisher` | At the pause, provide sensitive `TF_VAR_github_tokens` including variable writes for the selected repository, and sensitive `TF_VAR_publisher_keys` as a JSON map from the selected key to its App signing key. Review eight additions. Remove the one-time key input immediately after apply and reduce the setup token to reads. Push only the provisional export using the [private procedure](deploy-enrolled-project.md#prepare-the-private-repository). |
 | `connect` | Verify 11 additions for the VCS workspace, settings, notification, role bindings and two deny-only deployment roles with boundaries. Keep the connected export local until initialisation finishes. |
 | `initialize` | Confirm one built-in provisional marker against the exact generated VCS commit through Actions. Now push the connected export once. Prove one automatic in-place marker change, terminal HCP feedback and the [failure cases](deploy-enrolled-project.md#check-whether-hcp-can-report-completion). Stop here if the integration cannot supply the evidence. |
