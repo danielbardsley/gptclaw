@@ -157,8 +157,8 @@ class Registration(unittest.TestCase):
         with self.assertRaises(launch.Blocked):
             inventory.validate(dict(managed, github_issuer="external"))
         client = Mock()
-        client.api.return_value = {"data": {"id": "sv-bootstrap", "relationships":
-                                   {"run": {"data": {"id": "run-prior"}}}}}
+        client.api.return_value = {"data": {"id": "sv-bootstrap", "attributes": {"status": "finalized"},
+                                            "relationships": {"run": {"data": {"id": "run-prior"}}}}}
         with patch.dict(os.environ), patch.object(registration.continuation, "execute") as execute:
             registration.execute(client, packet, "plan", "", REPO, SHA, seal)
         _, _, context, payload, files, expected = execute.call_args.args
@@ -208,7 +208,7 @@ class Registration(unittest.TestCase):
             patch.object(enrol.access_window, "check", side_effect=[set()] + [
                 name for _ in range(4) for name in ({registration.TOKEN}, enrol.access_window.NAMES, {registration.TOKEN})
             ]),
-            patch.object(enrol.access_window, "window"),
+            patch.object(enrol.access_window, "window") as window,
             patch.object(enrol, "result", side_effect=result),
             patch.object(enrol, "api", return_value={"sha": SHA}),
             patch.object(enrol, "repository") as product,
@@ -221,6 +221,7 @@ class Registration(unittest.TestCase):
             for operation in ("preflight", "register"):
                 with patch.object(sys, "argv", ["enrol.py", operation, directory, REPO]):
                     enrol.main()
+            window.assert_called_once_with(REPO, initial_account=(self.ledger["organization"], self.ledger["account_id"]))
             self.assertEqual(steps, [("bootstrap-check", "plan"), ("foundation-check", "plan"),
                                      ("github-issuer", "plan"), ("github-issuer", "apply"), ("bootstrap-check", "plan")])
             product.assert_not_called()
@@ -280,8 +281,8 @@ class Registration(unittest.TestCase):
     def test_automatic_lookup_and_confirmation_is_bound_to_review(self):
         packet = self.packet()
         client = Mock()
-        client.api.return_value = {"data": {"id": "sv-bootstrap", "relationships":
-                                   {"run": {"data": {"id": "run-prior"}}}}}
+        client.api.return_value = {"data": {"id": "sv-bootstrap", "attributes": {"status": "finalized"},
+                                            "relationships": {"run": {"data": {"id": "run-prior"}}}}}
         with patch.object(registration.continuation, "resolve_run_id", return_value="run-picked"), \
                 patch.object(registration.continuation, "execute") as execute, \
                 patch.object(release, "current_main"):

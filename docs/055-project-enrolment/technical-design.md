@@ -48,6 +48,15 @@ Check the budget amount and destination privately. Do not spend money
 or lower the threshold to force a notification. Receipt remains pending
 under T05f until observed, independently of the enrolment demonstration.
 
+Check the [current state version](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#fetch-the-current-state-version-for-a-workspace)
+of the workspace independently of the original state lookup by ID.
+Require agreement with the workspace relationship, expected state ID and
+producing run. Reject intermediate snapshots. If HCP omits the
+`intermediate` field, the workspace endpoint still identifies the current
+Terraform input. The state must be finalized, processed, on 1.16.5 and have
+the expected managed instance count. Read only metadata. Never follow
+state download links.
+
 ## Missing GitHub issuer
 
 Only the first, empty inventory can select `github-issuer`. Use the normal

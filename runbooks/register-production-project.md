@@ -156,7 +156,18 @@ and resolve any matches before enabling the issuer.
    audiences. Use this file as the scope for the approved temporary AWS
    session only. Do not reuse it for project registration.
 3. Follow [the access steps](#open-a-bounded-registration-window) below
-   without GitHub variable tokens or signing keys. Select `github-issuer`.
+   without GitHub variable tokens or signing keys. Save `TFE_TOKEN` as a
+   sensitive **Environment variable** in bootstrap first. Start the helper
+   and enter the owners team token at the hidden prompt. Before transferring
+   it to GitHub, the helper reads the two current state versions and checks
+   workspace inputs. It does not start a plan. Once the menu appears,
+   obtain the short AWS session and save `TF_VAR_bootstrap_session` in
+   bootstrap as a second sensitive **Environment variable**. If already
+   present, it is also checked before transfer. Both variables must be
+   present before selecting `github-issuer`.
+
+   Select `github-issuer` once. The helper reports each dispatch and waits
+   for its result. Do not start another run while waiting.
    Expect no changes to the original 14 bootstrap and two foundation
    addresses. In the subsequent bootstrap plan expect **one addition,
    zero changes and zero destroys**. Verify the URL
@@ -250,7 +261,13 @@ expected at any phase.
    workspace state once connected, AWS dynamic bindings and inventory
    fingerprint. Record actual closure times and check Dev. If active,
    proceed to [deployment by push](deploy-enrolled-project.md#deploy-by-pushing-the-release-branch).
-3. For a missing response, freeze publication. Compare local
+3. If the initial workstation check fails before transfer, revoke the
+   temporary tokens and follow the same cleanup procedure. No plan was
+   dispatched by that check. After a dispatched failure, check GitHub and
+   both private run histories. Confirm an absent run independently before
+   starting a fresh authorized window. Do not replay the failed dispatch.
+   A zero temporary GitHub input count does not prove HCP token revocation.
+4. For a missing response, freeze publication. Compare local
    `request-*.json`, `.review`, `proposed-*.json` and `result-*.json` with
    the private HCP history, current inventory, GitHub fingerprint and
    actual resource metadata. For an unexpired original request on the same

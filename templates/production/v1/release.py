@@ -49,7 +49,8 @@ def managed_count(workspace, state):
     if rows is None:
         return workspace["attributes"]["resource-count"]
     require(isinstance(rows, list) and all(
-        isinstance(row["type"], str) and type(row["count"]) is int and row["count"] >= 0 for row in rows
+        isinstance(row, dict) and isinstance(row.get("type"), str) and row["type"]
+        and type(row.get("count")) is int and row["count"] >= 0 for row in rows
     ), "invalid state resource metadata")
     return sum(row["count"] for row in rows if not row["type"].startswith("data."))
 

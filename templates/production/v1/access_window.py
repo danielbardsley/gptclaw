@@ -11,6 +11,7 @@ import warnings
 from contextlib import contextmanager
 from pathlib import Path
 
+import continuation
 import release
 from launch import Blocked, exact, read, require, unique
 
@@ -121,7 +122,7 @@ def close_window(repo):
     require(not (_secrets(env) & NAMES), "registration cleanup incomplete, revoke access and check GitHub")
 
 
-def capture(remote, organization, account_id):
+def capture(remote, organization, account_id, *, verify_initial=False):
     """Read non-secret anchors without following any state download links."""
     require(re.fullmatch("[A-Za-z0-9_-]+", organization)
             and re.fullmatch("[0-9]{12}", account_id), "invalid account capture target")
@@ -137,6 +138,8 @@ def capture(remote, organization, account_id):
                 and verified["attributes"]["resource-count"] > 0,
                 "missing or changed account baseline")
         result[root] = {"workspace_id": wid, "state_version_id": release.safe_id(state["id"], "sv")}
+        if verify_initial:
+            continuation.check_initial_metadata(remote, root, name, verified)
     for field in ("workspace_id", "state_version_id"):
         require(result["bootstrap"][field] != result["foundation"][field], "overlapping account anchors")
     return result
@@ -160,7 +163,7 @@ def _capture_file(source, remote):
         handle.write("\n")
 
 
-def _open(repo, capture_file=None):
+def _open(repo, capture_file=None, *, initial_account=None):
     require(not check(repo), "registration inputs already present, reconcile before opening access")
     require(sys.stdin.isatty(), "use an interactive terminal on the trusted owner workstation")
     with warnings.catch_warnings():
@@ -169,6 +172,14 @@ def _open(repo, capture_file=None):
     require(16 <= len(token) <= 4096 and token.isascii() and token.isprintable() and " " not in token,
             "invalid token input")
     remote = release.Remote(token, minimum_interval=2.2, read_only=True)
+    if initial_account is not None:
+        print("Checking both existing HCP workspaces before transferring the token. No plan will run yet.", flush=True)
+        try:
+            capture(remote, *initial_account, verify_initial=True)
+        except (Exception, KeyboardInterrupt):
+            remote.token = None
+            raise
+        print("Both workspace metadata checks passed. Terraform plans are still required.", flush=True)
     if capture_file is not None:
         _capture_file(capture_file, remote)
     require(not check(repo), "registration changed before transfer")
@@ -187,9 +198,9 @@ def open_window(repo, capture_file=None):
 
 
 @contextmanager
-def window(repo):
+def window(repo, *, initial_account=None):
     """Keep one metadata-only client for a guided window and close even on interruption."""
-    remote = _open(repo)
+    remote = _open(repo, initial_account=initial_account)
     try:
         yield remote
     finally:

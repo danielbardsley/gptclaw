@@ -28,6 +28,9 @@ remain separate from code review.
     [account file helper](../../templates/production/v1/prepare_account.py).
     Exercise the real preflight against synthetic inputs and verify
     private file permissions. **EN-01 → EN-AC01**
+  - [x] Check both account states and input categories on the workstation
+    before transferring the initial team token. Test an omitted snapshot
+    flag, conflicting state versions, and misplaced credentials. **EN-01, EN-05 → EN-AC01, EN-AC05**
   - [ ] Where absent, independently review and create only the issuer.
     Verify its URL, sole STS audience, tags, 15-address no-change refresh,
     access closure and unchanged foundation before project registration.
