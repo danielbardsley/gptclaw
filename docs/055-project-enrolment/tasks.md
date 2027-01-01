@@ -22,6 +22,11 @@ remain separate from code review.
   and recover an uncertain response by observation. **EN-01, EN-05 → EN-AC01, EN-AC05**
   - [ ] Verify live baseline no-change plans, Dev marker, role identities
     and budget privately. Keep T05f pending until alert delivery is observed.
+  - [x] Implement the optional `github-issuer` phase, scoped policy generator
+    and offline issuer retention tests for EN-AC01 and EN-AC02.
+  - [ ] Where absent, independently review and create only the issuer.
+    Verify its URL, sole STS audience, tags, 15-address no-change refresh,
+    access closure and unchanged foundation before project registration.
 - [x] **EN-T04 · Publication**. Add the pinned publisher, private push
   caller, App and workspace bindings, credential cleanup and check for
   an exact HCP result. Isolate the source under `enrolment/product/` and

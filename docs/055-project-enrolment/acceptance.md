@@ -29,6 +29,19 @@ trusts the project owner on both branches. Acceptance requires no proof
 of direct-push denial. Revisit this decision before adding writers or
 integrations.
 
+## Optional account issuer verification
+
+Local, synthetic checks for the issuer addition passed with the backend
+disabled. Terraform 1.16.5 passed recursive formatting, read-only lockfile
+initialisation, validation and 24 bootstrap tests. The rendered sequence
+checked 19 plans, including the original two baselines, one issuer addition,
+a 15-address refresh and two project registrations. The production Python
+suite passed 89 tests, including the CLI flow, wrong issuer and audience,
+a second creation attempt, unrelated changes and the scoped policy writer.
+These checks used Linux and synthetic PowerShell-style input. Windows
+execution, live provider ownership, AWS permissions, the HCP run and
+access removal still need private evidence under EN-AC01 and EN-AC02.
+
 ## Private evidence still needed
 
 | Criterion | Required live observations |

@@ -188,6 +188,31 @@ class Continuation(unittest.TestCase):
             finally:
                 self.assertEqual(output.getvalue(), "")
 
+    def test_github_issuer_admits_only_one_expected_creation(self):
+        remote = Remote("bootstrap")
+        remote.context.update(phase="github-issuer", sensitive_inputs=[])
+        path = "bootstrap/deployment.auto.tfvars.json"
+        config = dict(json.loads(remote.files[path]), manage_github_issuer=True)
+        remote.files[path] = json.dumps(config).encode()
+        issuer = continuation.GITHUB_ISSUER
+        remote.expected[issuer] = "create"
+        continuation._validate(remote.context, remote.files, remote.expected)
+        for phase, extra in [("publisher", {}), ("bootstrap-check", {}), ("github-issuer", {"extra": "create"}),
+                             ("github-issuer", {"aws_iam_policy.boundary": "update"})]:
+            with self.assertRaises(launch.Blocked):
+                continuation._validate(dict(remote.context, phase=phase), remote.files, {**remote.expected, **extra})
+        remote.plan["attributes"].update({"has-changes": True, "resource-additions": 1})
+        remote.doc["applyable"] = True
+        after = {"url": "https://token.actions.githubusercontent.com", "client_id_list": ["sts.amazonaws.com"]}
+        change = {"actions": ["create"], "after": after}
+        remote.doc["resource_changes"].append({"mode": "managed", "address": issuer, "change": change})
+        self.assertTrue(continuation._plan(remote, "plan-New", remote.expected, config))
+        for invalid in [dict(url="https://other.invalid"), dict(client_id_list=["sts.amazonaws.com", "extra"]),
+                        dict(client_id_list=[])]:
+            change["after"] = dict(after, **invalid)
+            with self.assertRaises(launch.Blocked):
+                continuation._plan(remote, "plan-New", remote.expected, config)
+
     def test_existing_account_refresh_without_apply(self):
         for root, count in (("bootstrap", 14), ("foundation", 2)):
             with self.subTest(root=root):

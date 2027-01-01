@@ -68,6 +68,15 @@ Account administration retains separate confirmation of each change.
   authorised window for [registration](../../runbooks/register-production-project.md).
   After activation use the [push procedure](../../runbooks/deploy-enrolled-project.md).
 
+## Account prerequisite
+
+If the GitHub OIDC provider is absent, the project owner can separately
+approve a single account addition under EN-01 and EN-02. Verify both
+unchanged baselines first, then create only the GitHub provider for AWS STS
+and verify an unchanged refresh of all 15 administrative addresses.
+Retain it for every project. Reuse an existing compatible provider under its
+current ownership. Neither route authorises a repository or creates a role.
+
 ## Requirements and evidence
 
 | Requirement | Required behaviour | Acceptance criterion |

@@ -49,8 +49,14 @@ def nonnegative(value):
 
 
 def validate(ledger):
-    exact(ledger, "version generation account_id region organization parent_zone zone_id budget_usd "
-                  "capacity reserved_cidrs retired projects")
+    fields = ("version generation account_id region organization parent_zone zone_id budget_usd "
+              "capacity reserved_cidrs retired projects")
+    # No ownership field on externally managed accounts. Preserve their original digests.
+    if "github_issuer" in ledger:
+        require(ledger["github_issuer"] == "managed" and ledger["generation"] > 0,
+                "invalid GitHub issuer ownership")
+        fields += " github_issuer"
+    exact(ledger, fields)
     capacity, projects, retired = ledger["capacity"], ledger["projects"], ledger["retired"]
     exact(capacity, CAPACITY)
     require(
@@ -116,6 +122,10 @@ def advance(ledger, phase, key, change):
     if phase in {"bootstrap-check", "foundation-check"}:
         require(key == "" and change == {}, "a baseline cannot include changes")
         return ledger
+    if phase == "github-issuer":
+        require(ledger["generation"] == 0 and not projects and key == "" and change == {},
+                "issuer creation requires the original empty inventory and no project inputs")
+        return dict(ledger, generation=1, github_issuer="managed")
     require(phase in PHASES and identifier(key), "unknown transition")
     index = PHASES.index(phase)
     if phase == "publisher":
@@ -170,6 +180,8 @@ def assets(ledger, root):
         return {continuation.ADMISSION, continuation.BUDGET,
                 *(f'aws_ecr_repository.build["{k}"]' for k in admitted(ledger))}
     inventory = set(continuation.BOOTSTRAP)
+    if "github_issuer" in ledger:
+        inventory.add(continuation.GITHUB_ISSUER)
     for key, p in ledger["projects"].items():
         stage = p["stage"]
         repo = "module.repository_" + key + "."
@@ -219,7 +231,8 @@ def package(ledger, phase, key, change, account):
     if root == "bootstrap":
         projects = project_inputs(updated)
         config = {"initial": dict(base, organization=ledger["organization"],
-                                  administrator_arn=account["administrator_arn"]), "projects": projects}
+                                  administrator_arn=account["administrator_arn"]), "projects": projects,
+                  "manage_github_issuer": "github_issuer" in updated}
         if projects:
             files["bootstrap/aliases.tf.json"] = publication.encode(aliases(projects))
     else:

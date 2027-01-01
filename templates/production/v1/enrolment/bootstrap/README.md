@@ -19,6 +19,7 @@ before approving repairs.
 | Stage | Added addresses | Effect |
 |---|---|---|
 | Empty registry | 0 | Preserve the fourteen administrative addresses and budget grants. |
+| Optional GitHub issuer | 1 | Only when missing, create the shared STS issuer in a separate account-only window. Retain the managed address in later phases. Leave externally owned providers as read-only lookups. |
 | Publisher | 8 | Add one bounded publisher role and grant, one secret and version, and three non-secret repository variables. |
 | Connected | 11 | Add the private VCS workspace and project, settings, notification and three dynamic environment variables. Give the two phase roles deny-only boundaries and no grants. |
 | ECR | 0 | After the inert proof, update only the three foundation policies to include the approved ECR ARN. The foundation owns repository creation. |

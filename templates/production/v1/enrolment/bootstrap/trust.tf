@@ -44,7 +44,11 @@ resource "terraform_data" "admission" {
     # variable set must never override the approved configuration in HCP.
     precondition {
       condition = fileexists("${path.module}/deployment.auto.tfvars.json") ? (
-        jsonencode({ initial = var.initial, projects = var.projects }) == jsonencode(jsondecode(file("${path.module}/deployment.auto.tfvars.json")))
+        jsonencode({
+          initial              = var.initial
+          projects             = var.projects
+          manage_github_issuer = var.manage_github_issuer
+        }) == jsonencode(jsondecode(file("${path.module}/deployment.auto.tfvars.json")))
       ) : true
       error_message = "Workspace inputs differ from the approved registration request."
     }

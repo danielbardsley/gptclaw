@@ -20,15 +20,16 @@ REQUEST = "ENROLMENT_REQUEST"
 TOKEN = "ENROLMENT_HCP_TOKEN"
 SEALED = "ENROLMENT_INVENTORY_SHA256"
 BASELINE = {"bootstrap-check", "foundation-check"}
+ACCOUNT_PHASES = BASELINE | {"github-issuer"}
 AFTER_PROOF = {"permit", "registry", "activate"}
 
 
 def required_evidence(phase):
-    require(phase in BASELINE | set(inventory.PHASES) | {"initialize"}, "invalid phase")
+    require(phase in ACCOUNT_PHASES | set(inventory.PHASES) | {"initialize"}, "invalid phase")
     # The project owner reviews the setup once. Evidence for acceptance belongs
     # in the private project, not in a growing checklist of account inputs.
     fields = {"setup"}
-    if phase == "publisher":
+    if phase in {"github-issuer", "publisher"}:
         fields |= {"bootstrap_no_change", "foundation_no_change"}
     return fields
 
@@ -68,15 +69,17 @@ def validate(bundle, inventory_sha, now):
     used, reserved = evidence["hcp_used"], evidence["other_growth"]
     require(inventory.nonnegative(used) and used >= 14 and inventory.nonnegative(reserved),
             "check organisation usage and pending growth")
-    if phase in BASELINE:
-        require(not any((evidence["release_sha"], evidence["workspace_id"], evidence["terminal_run"])),
-                "unexpected product on baseline")
+    if phase in ACCOUNT_PHASES:
+        require(all(evidence[k] == "" for k in ("release_sha", "workspace_id", "terminal_run")),
+                "unexpected product evidence on account operation")
+        if phase == "github-issuer":
+            require(used + reserved + 1 <= 500, "insufficient HCP Free headroom for GitHub issuer")
     if phase == "initialize":
         require(change == {} and ledger["projects"][key]["stage"] == "connected", "wrong initialization phase")
         after = ledger
     else:
         after = inventory.advance(ledger, phase, key, change)
-    if phase not in BASELINE:
+    if phase not in ACCOUNT_PHASES:
         # Project to the final stage, excluding the two built-in markers.
         final = dict(after, projects={**after["projects"], key: dict(after["projects"][key], stage="active")})
         growth = sum(len(inventory.assets(final, r)) - len(inventory.assets(ledger, r))

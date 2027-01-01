@@ -48,6 +48,25 @@ Check the budget amount and destination privately. Do not spend money
 or lower the threshold to force a notification. Receipt remains pending
 under T05f until observed, independently of the enrolment demonstration.
 
+## Missing GitHub issuer
+
+Only the first, empty inventory can select `github-issuer`. Use the normal
+registration dispatch, both no-change receipts, the existing account lock
+and a separate scoped session. The plan must retain the 14 bootstrap
+addresses and add exactly `aws_iam_openid_connect_provider.github[0]`
+for `https://token.actions.githubusercontent.com` with only
+`sts.amazonaws.com`. Omit a pinned certificate thumbprint as described
+by the [pinned provider](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/website/docs/r/iam_openid_connect_provider.html.markdown).
+Check for roles that already reference the absent provider before creation.
+The phase cannot authorise a project or modify an existing issuer.
+
+On independent readback and acceptance, the private inventory advances
+to generation one with `github_issuer` set to `managed`. Refresh the 15
+addresses, close access, and count that additional resource in HCP usage.
+All subsequent bootstrap archives retain the deletion-protected address.
+Inventories without the field keep the existing provider lookup and their
+original fingerprints. Never toggle ownership to repair an interrupted run.
+
 ## Register once
 
 The project owner supplies one private registration and starts the
