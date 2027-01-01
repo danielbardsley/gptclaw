@@ -317,7 +317,10 @@ def git(root, *args, api=None, input_bytes=None):
            'GIT_AUTHOR_EMAIL': 'gptclaw@users.noreply.github.com',
            'GIT_COMMITTER_NAME': 'GptClaw', 'GIT_COMMITTER_EMAIL': 'gptclaw@users.noreply.github.com',
            'GIT_AUTHOR_DATE': '2000-01-01T00:00:00+0000', 'GIT_COMMITTER_DATE': '2000-01-01T00:00:00+0000'}
+    # A detached post-commit maintenance process can remove objects/maintenance.lock
+    # during the next storage check. Keep provisioning free of background Git writers.
     command = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false',
+               '-c', 'maintenance.auto=false',
                '-c', 'credential.helper=', '-c', 'commit.gpgsign=false', '-c', 'protocol.file.allow=never',
                '-c', 'protocol.ext.allow=never', '-c', 'http.followRedirects=false', '-c', 'http.proxy=', '-C', str(root), *args]
     auth = api.git_environment() if api else contextlib.nullcontext(({}, ()))
