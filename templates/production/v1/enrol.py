@@ -196,8 +196,10 @@ def run_step(folder, repo, packet, sha, *, observe=False):
         write_new(ticket, publication.encode({"sha": sha, "packet": packet}))
     gh("secret", "set", registration.REQUEST, "--repo", repo, "--env", ENV, data=payload)
     require(access_window.check(repo) == access_window.NAMES, "temporary transfer incomplete")
-    status, receipt = result(repo, "observe" if observe else "plan", packet, sha)
     phase = packet["phase"]
+    operation = "observe" if observe else "plan"
+    print(phase, operation, "via GitHub Actions. Waiting for the result.", flush=True)
+    status, receipt = result(repo, operation, packet, sha)
     print(phase, status)
     review = ticket.with_suffix(".review")
     if status == "review-required" and not observe:
@@ -213,6 +215,7 @@ def run_step(folder, repo, packet, sha, *, observe=False):
             require(product_review(reg, phase) == (packet["evidence"]["release_sha"], packet["evidence"]["terminal_run"]),
                     "publication changed before confirmation")
         require(pin(repo) == expected, "registry changed during review")
+        print(phase, "apply via GitHub Actions. Waiting for the result.", flush=True)
         status, receipt = result(repo, "apply", packet, sha, receipt)
     if status == "deployed-unverified":
         require(read(review)["receipt"] == receipt, "unexpected applied run")
@@ -252,8 +255,11 @@ def register(folder, repo, resume=None):
     sha = api("repos/" + repo + "/commits/main")["sha"]
     deadline = (dt.datetime.now(dt.UTC) + dt.timedelta(minutes=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
     print("Temporary access deadline (UTC)", deadline, flush=True)
+    initial_account = None
+    if not resume and not settings["selected"] and ledger["generation"] == 0:
+        initial_account = ledger["organization"], ledger["account_id"]
     try:
-        with access_window.window(repo) as remote:
+        with access_window.window(repo, initial_account=initial_account) as remote:
             if resume:
                 require(re.fullmatch(publication.REQUEST, resume), "invalid observation reference")
                 pending = read(folder / ("request-" + resume + ".json"))

@@ -169,6 +169,61 @@ class RegistrationWindow(unittest.TestCase):
             request.assert_called_once()
         self.password.assert_called_once()
 
+    def test_issuer_reads_both_current_states_before_transfer_without_an_aws_session(self):
+        account = ("example", "111122223333")
+        seen = []
+
+        def read(path):
+            self.assertFalse(self.stored)
+            seen.append(path)
+            for root in ("bootstrap", "foundation"):
+                prefix = "/workspaces/ws-" + root
+                if path in ("/state-versions/sv-" + root, prefix + "/current-state-version"):
+                    state = {"id": "sv-" + root, "relationships": {"run": {"data": {"id": "run-first"}}},
+                             "attributes": {"status": "finalized", "resources-processed": True,
+                                            "terraform-version": "1.16.5"}}
+                    if path.startswith("/state-versions/"):
+                        state.update(historical)
+                    return {"data": state}
+                if path == prefix + "/varsets" or path.startswith(prefix + "/run-triggers?"):
+                    return {"data": []}
+                if path == prefix + "/vars":
+                    role = "arn:aws:iam::111122223333:role/gptclaw-foundation-"
+                    if root == "bootstrap" and not category:
+                        return {"data": []}
+                    values = ({"TFE_TOKEN": None} if root == "bootstrap" else
+                              dict(zip(window.continuation.AWS_ENV, ("true", role + "plan", role + "apply"), strict=True)))
+                    return {"data": [{"id": "var-" + key, "attributes": {
+                        "key": key, "value": value, "version-id": "1", "sensitive": value is None,
+                        "category": category if root == "bootstrap" else "env",
+                    }} for key, value in values.items()]}
+            return self.hcp(path)
+
+        client = self.remote.return_value
+        client.read_only = True
+        client.api.side_effect = read
+        with patch("builtins.print"):
+            for category, historical, reason in (
+                ("terraform", {}, "Environment variables"),
+                ("", {}, "TFE_TOKEN"),
+                ("env", {"attributes": {"status": "finalized", "intermediate": True}}, "intermediate"),
+                ("env", {"attributes": {"status": "pending"}}, "finalized"),
+                ("env", {"relationships": {"run": {"data": {"id": "run-Other"}}}}, "producing run"),
+            ):
+                with self.subTest(reason=reason), self.assertRaisesRegex(launch.Blocked, reason):
+                    with window.window(REPO, initial_account=account):
+                        self.fail("invalid initial setup was accepted")
+                self.assertFalse(self.edits)
+                self.assertIsNone(client.token)
+            category, historical = "env", {}
+            seen.clear()
+            with window.window(REPO, initial_account=account):
+                self.assertIn("/workspaces/ws-bootstrap/current-state-version", seen)
+                self.assertIn("/workspaces/ws-foundation/current-state-version", seen)
+                self.assertEqual(self.stored, {window.TOKEN})
+            self.assertFalse(self.stored)
+        self.assertEqual(self.edits, [("set", window.TOKEN), ("delete", window.TOKEN)])
+
     def test_guided_window_interruption_and_cleanup_failure(self):
         for error in (KeyboardInterrupt, TimeoutError, SystemExit):
             with self.subTest(error=error), self.assertRaises(error):

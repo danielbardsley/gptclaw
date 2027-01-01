@@ -161,6 +161,7 @@ class Remote:
             "/workspaces/ws-Account/varsets": self.varsets,
             "/workspaces/ws-Account/vars": self.variables,
             "/state-versions/" + self.state["id"]: self.state,
+            "/workspaces/ws-Account/current-state-version": self.state,
             "/runs/run-Original": self.prior, "/runs/run-New": self.run, "/plans/plan-New": self.plan,
         }[path])}
 
@@ -238,6 +239,62 @@ class Continuation(unittest.TestCase):
                 with self.assertRaises(launch.Blocked):
                     self.operate(remote, "apply", "run-New")
                 self.assertNotIn("/runs/run-New/actions/apply", remote.events)
+
+    def test_workspace_current_state_is_bound_even_without_intermediate(self):
+        for root in ("bootstrap", "foundation"):
+            remote = Remote(root)
+            del remote.state["attributes"]["intermediate"]
+            remote.state["attributes"]["hosted-state-download-url"] = "https://example.invalid/private"
+            self.assertEqual(self.operate(remote)["status"], "no-change")
+            self.assertIn("/workspaces/ws-Account/current-state-version", remote.events)
+            self.assertFalse(any("download" in event or "private" in event for event in remote.events))
+
+        remote = Remote(change=True)
+        del remote.state["attributes"]["intermediate"]
+        self.assertEqual(self.operate(remote)["status"], "review-required")
+        self.assertEqual(self.operate(remote, "apply", "run-New")["status"], "deployed-unverified")
+        self.assertEqual(remote.events.count("/runs/run-New/actions/apply"), 1)
+
+    def test_missing_snapshot_flag_never_authorizes_changed_or_incomplete_state(self):
+        for key, value, reason in (
+            ("intermediate", True, "intermediate"), ("intermediate", None, "intermediate"),
+            ("intermediate", 0, "intermediate"), ("status", "pending", "finalized"),
+            ("status", None, "finalized"), ("resources-processed", None, "processing"),
+            ("terraform-version", None, "Terraform 1.16.5"), ("resources", [{"type": "private"}], "metadata"),
+            ("resources", [None], "metadata"),
+        ):
+            with self.subTest(key=key, value=value):
+                remote = Remote("bootstrap")
+                attrs = remote.state["attributes"]
+                del attrs["intermediate"]
+                if value is None and key != "intermediate":
+                    del attrs[key]
+                else:
+                    attrs[key] = value
+                with self.assertRaisesRegex(launch.Blocked, reason) as exc:
+                    self.operate(remote)
+                self.assertNotIn("private", str(exc.exception))
+                self.assertNotIn("submit", remote.events)
+
+        for field, value in (("id", "sv-Changed"), ("relationships", {"run": link("run-Changed")}),
+                             ("relationships", {"run": {"data": None}})):
+            remote = Remote()
+            del remote.state["attributes"]["intermediate"]
+            remote.state[field] = value
+            with self.assertRaisesRegex(launch.Blocked, "state"):
+                self.operate(remote)
+            self.assertNotIn("submit", remote.events)
+
+    def test_terraform_or_visible_bootstrap_inputs_stop_before_submission(self):
+        for index in (0, 1):
+            for key, value, reason in (("category", "terraform", "Environment variables"),
+                                       ("sensitive", False, "sensitive")):
+                remote = Remote("bootstrap")
+                remote.variables[index]["attributes"].update({key: value, "value": "private-value"})
+                with self.assertRaisesRegex(launch.Blocked, reason) as exc:
+                    self.operate(remote)
+                self.assertNotIn("private-value", str(exc.exception))
+                self.assertFalse(remote.runs)
 
     def test_state_metadata_counts_markers_but_excludes_data_sources(self):
         for extra in (0, 1):
@@ -323,14 +380,15 @@ class Continuation(unittest.TestCase):
 
         def lag(path, payload=None):
             result = request(path, payload)
-            if path == "/state-versions/sv-New":
+            if path.endswith("/current-state-version") and result["data"]["id"] == "sv-New":
                 result["data"]["attributes"]["resources-processed"] = False
             return result
 
         with patch.object(remote, "api", lag), patch.object(continuation.time, "sleep"), \
                 self.assertRaisesRegex(launch.Blocked, "observe this request"):
             self.operate(remote, "apply", "run-New")
-        self.assertEqual(remote.events.count("/state-versions/sv-New"), 4)
+        applied = remote.events.index("/runs/run-New/actions/apply")
+        self.assertEqual(remote.events[applied:].count("/workspaces/ws-Account/current-state-version"), 4)
         self.assertEqual(self.operate(remote, "observe")["status"], "deployed-unverified")
         self.assertEqual(remote.events.count("/runs/run-New/actions/apply"), 1)
 

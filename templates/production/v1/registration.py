@@ -159,9 +159,7 @@ def execute(remote, bundle, operation, review, repo, sha, sealed):
             require(evidence["terminal_run"] == applied, "terminal result differs from HCP")
         anchor = bundle["anchors"][root]
         sid = anchor["state_version_id"]
-        state = remote.api("/state-versions/" + sid)["data"]
-        require(state["id"] == sid, "wrong prior state")
-        prior = release.safe_id(state["relationships"]["run"]["data"]["id"], "run")
+        prior = continuation.producing_run(remote, sid)
         extra = []
         if root == "bootstrap" and updated["projects"]:
             extra.append("TF_VAR_github_tokens")

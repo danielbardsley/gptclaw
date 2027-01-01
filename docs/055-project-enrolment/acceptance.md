@@ -75,6 +75,23 @@ budget data, capacity, redacted errors and existing paths. The Windows CI
 job exercises the same scenarios and checks the inherited file permissions.
 Record its outcome in the PR. Live account review and enrolment remain open.
 
+## First baseline interruption
+
+The first issuer attempt stopped in the initial bootstrap check. The
+registration step ended before its paced HCP reads could reach configuration
+submission. There was no apply dispatch. The generic error did not identify
+the failing response. Neither baseline nor the issuer has been accepted.
+
+With synthetic metadata, omitting the snapshot flag reproduced an unhandled
+lookup error in the earlier registration entry point. A Terraform variable
+in place of a sensitive environment variable produced a different,
+explicit rejection. The revised entry point accepted the no-change fixture
+with and without the flag and refused a mismatched current state, malformed
+resource metadata and a misplaced variable before submission. Tests also
+checked that the initial workstation check stops before transferring the
+team token on a bad input or divergent state. Live verification and closure
+of temporary access require independent evidence.
+
 ## Private evidence still needed
 
 | Criterion | Required live observations |

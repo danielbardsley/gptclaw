@@ -138,12 +138,16 @@ def _bindings(remote, context, *, observing=False):
         wanted = dict(zip(AWS_ENV, ("true", iam + "plan", iam + "apply"), strict=True))
     versions = {}
     for item in listed("/vars"):
-        a = item["attributes"]
-        key = a["key"]
-        require(key in wanted and key not in versions and a["category"] == "env"
-                and a["sensitive"] is (wanted[key] is None)
-                and (wanted[key] is None or a["value"] == wanted[key])
-                and a.get("version-id"), "unexpected account workspace variable or role")
+        a = item.get("attributes") if isinstance(item, dict) else None
+        require(isinstance(a, dict), "missing account variable metadata")
+        key = a.get("key")
+        require(isinstance(key, str) and key in wanted and key not in versions,
+                "unexpected or duplicate account workspace variable")
+        require(a.get("category") == "env", "use Environment variables for account workspace inputs")
+        require(a.get("sensitive") is (wanted[key] is None),
+                "check account variable sensitivity, bootstrap inputs must be sensitive")
+        require((wanted[key] is None or a.get("value") == wanted[key]) and item.get("id") and a.get("version-id"),
+                "unexpected account role or missing variable version")
         versions[key] = (item["id"], a["version-id"])
     if not observing or context["root"] != "bootstrap":
         require(versions.keys() == wanted.keys(), "missing account workspace variables")
@@ -158,7 +162,20 @@ def _workspace(remote, context, rid=None):
 
 
 def _related(obj, key):
-    return obj["relationships"][key]["data"]["id"]
+    try:
+        return obj["relationships"][key]["data"]["id"]
+    except (KeyError, TypeError):
+        raise Blocked("missing account workspace, state or run relationship") from None
+
+
+def producing_run(remote, sid):
+    """Bind the original state to its producer, even when observing a later apply."""
+    state = remote.api("/state-versions/" + release.safe_id(sid, "sv")).get("data")
+    require(isinstance(state, dict) and state.get("id") == sid, "wrong prior state")
+    attrs = state.get("attributes")
+    require(isinstance(attrs, dict) and attrs.get("status") == "finalized", "prior state must be finalized")
+    require("intermediate" not in attrs or attrs["intermediate"] is False, "prior state marked intermediate or invalid")
+    return release.safe_id(_related(state, "run"), "run")
 
 
 def _inventory(remote, context, info, applied=None, additions=0):
@@ -167,15 +184,22 @@ def _inventory(remote, context, info, applied=None, additions=0):
     if applied and sid == context["state_version_id"]:
         return None  # HCP has not published the new state yet.
     require(applied or sid == context["state_version_id"], "unexpected account state version")
-    state = remote.api("/state-versions/" + sid)["data"]
-    a = state["attributes"]
-    require(state["id"] == sid and _related(state, "run") == (applied or context["prior_run_id"]),
-            "wrong state version or producing run")
-    if applied and a["resources-processed"] is False:
+    # The workspace endpoint identifies the current Terraform input independently
+    # of whether the response also includes the intermediate flag.
+    wid = release.safe_id(context["workspace_id"], "ws")
+    require(info.get("id") == wid, "wrong inventory workspace")
+    state = remote.api(f"/workspaces/{wid}/current-state-version").get("data")
+    require(isinstance(state, dict) and state.get("id") == sid
+            and _related(state, "run") == (applied or context["prior_run_id"]),
+            "wrong current state version or producing run")
+    a = state.get("attributes")
+    require(isinstance(a, dict) and a.get("status") == "finalized", "current state must be finalized")
+    require("intermediate" not in a or a["intermediate"] is False, "current state marked intermediate or invalid")
+    if applied and a.get("resources-processed") is False:
         return None  # Resource metadata is extracted asynchronously.
-    require(a["status"] == "finalized" and a["intermediate"] is False
-            and a["resources-processed"] is True and a["terraform-version"] == "1.16.5"
-            and release.managed_count(info, state) == context["resource_count"] + additions,
+    require(a.get("resources-processed") is True, "current state resource processing is unconfirmed")
+    require(a.get("terraform-version") == "1.16.5", "current state must report Terraform 1.16.5")
+    require(release.managed_count(info, state) == context["resource_count"] + additions,
             "account workspace inventory changed or not yet reconciled")
     return sid
 
@@ -185,6 +209,21 @@ def _run(remote, context, rid):
     require(run["id"] == rid and _related(run, "workspace") == context["workspace_id"],
             "wrong account run")
     return run
+
+
+def check_initial_metadata(remote, root, name, info):
+    """Validate one existing workspace before the initial issuer token transfer."""
+    require(remote.read_only, "initial metadata check requires a read-only client")
+    sid = release.safe_id(_related(info, "current-state-version"), "sv")
+    context = dict(root=root, workspace=name, workspace_id=info["id"], state_version_id=sid,
+                   prior_run_id=producing_run(remote, sid), sensitive_inputs=[],
+                   resource_count=len(BOOTSTRAP) if root == "bootstrap" else 2)
+    _inventory(remote, context, info)
+    # A scoped AWS session can be added after this check. Every actual plan
+    # and confirmation still requires all inputs and their original versions.
+    available = _bindings(remote, context, observing=True)
+    if root == "bootstrap":
+        require("TFE_TOKEN" in available, "set the sensitive TFE_TOKEN environment variable in bootstrap")
 
 
 def _check_budget(after, account):
