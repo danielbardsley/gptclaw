@@ -270,8 +270,14 @@ def _plan(remote, pid, expected, config):
         seen.add(address)
         if address == GITHUB_ISSUER:
             after = change["after"]
-            require(after.get("url") == "https://token.actions.githubusercontent.com"
-                    and after.get("client_id_list") == ["sts.amazonaws.com"],
+            host = "token.actions.githubusercontent.com"
+            urls = {"https://" + host}
+            if expected[address] == "no-op":
+                # IAM GetOpenIDConnectProvider can return the host without the HTTPS scheme.
+                urls.add(host)
+                arn = f"arn:aws:iam::{config['initial']['account_id']}:oidc-provider/{host}"
+                require(after.get("arn") == arn, "wrong retained GitHub issuer ARN")
+            require(after.get("url") in urls and after.get("client_id_list") == ["sts.amazonaws.com"],
                     "unexpected GitHub issuer or STS audience")
         if address == BUDGET:
             _check_budget(change["after"], config["account"])

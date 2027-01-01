@@ -208,10 +208,22 @@ class Continuation(unittest.TestCase):
         remote.doc["resource_changes"].append({"mode": "managed", "address": issuer, "change": change})
         self.assertTrue(continuation._plan(remote, "plan-New", remote.expected, config))
         for invalid in [dict(url="https://other.invalid"), dict(client_id_list=["sts.amazonaws.com", "extra"]),
-                        dict(client_id_list=[])]:
+                        dict(url="token.actions.githubusercontent.com"), dict(client_id_list=[])]:
             change["after"] = dict(after, **invalid)
             with self.assertRaises(launch.Blocked):
                 continuation._plan(remote, "plan-New", remote.expected, config)
+
+        # AWS may omit https:// on readback. Only accept it for the matching retained ARN.
+        host = "token.actions.githubusercontent.com"
+        config["initial"]["account_id"] = "111122223333"
+        remote.plan["attributes"].update({"has-changes": False, "resource-additions": 0})
+        remote.doc["applyable"] = False
+        remote.expected[issuer] = "no-op"
+        change.update(actions=["no-op"], after=dict(after, url=host, arn="arn:aws:iam::111122223333:oidc-provider/" + host))
+        self.assertFalse(continuation._plan(remote, "plan-New", remote.expected, config))
+        change["after"]["arn"] = "arn:aws:iam::444455556666:oidc-provider/" + host
+        with self.assertRaises(launch.Blocked):
+            continuation._plan(remote, "plan-New", remote.expected, config)
 
     def test_existing_account_refresh_without_apply(self):
         for root, count in (("bootstrap", 14), ("foundation", 2)):

@@ -57,7 +57,11 @@ addresses and add exactly `aws_iam_openid_connect_provider.github[0]`
 for `https://token.actions.githubusercontent.com` with only
 `sts.amazonaws.com`. Omit a pinned certificate thumbprint as described
 by the [pinned provider](https://github.com/hashicorp/terraform-provider-aws/blob/v6.68.0/website/docs/r/iam_openid_connect_provider.html.markdown).
-Check for roles that already reference the absent provider before creation.
+Creation requires the full HTTPS URL. For subsequent unchanged plans,
+[IAM readback](https://docs.aws.amazon.com/IAM/latest/APIReference/API_GetOpenIDConnectProvider.html)
+can return the host alone. Verify the exact account provider ARN and
+audience in either form. Check for roles that already reference the absent
+provider before creation.
 The phase cannot authorise a project or modify an existing issuer.
 
 On independent readback and acceptance, the private inventory advances
