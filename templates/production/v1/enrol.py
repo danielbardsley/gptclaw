@@ -347,6 +347,8 @@ def main():
         used, reserved = settings["hcp_used"], settings["other_growth"]
         require(inventory.nonnegative(used) and used >= 14 and inventory.nonnegative(reserved)
                 and used + reserved + growth <= 500, "check HCP usage and remaining headroom")
+        if ledger["parent_zone"] is None:
+            print("DNS deferred. Verify and bind a zone before provisioning hostnames.")
         if not key:
             print("Account only. Additional HCP resources for GitHub issuer:", growth)
             return

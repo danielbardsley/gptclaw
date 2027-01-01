@@ -88,7 +88,13 @@ A new project repeats this process with a new key. Do not clone the foundation o
 1. Validate the closed, versioned record before issuing temporary access.
    Include immutable project, repository and owner IDs, verified visibility,
    environment, account, region, workspace binding, reserved name, CIDR,
-   DNS ownership, expected peak, cost allocation and responsible operator.
+   unique DNS label, expected peak, cost allocation and responsible operator.
+   Set the inventory's `parent_zone` and `zone_id` together to a verified
+   pair or two explicit JSON nulls. Reserve each project's `domain` label
+   in either case. These fields stay private and never enter the Terraform
+   package or publisher export. Before provisioning DNS, verify ownership
+   and all resulting names. Binding a deferred zone requires a separately
+   reviewed inventory transition that preserves earlier reservations.
    Record approved build subject, retention and any region-wide metadata
    read. Check existing projects, retired names, Dev ranges, reserved
    rehearsal space, concurrent capacity, current AWS quotas and HCP usage.

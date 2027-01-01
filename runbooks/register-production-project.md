@@ -36,7 +36,7 @@ credentials into command arguments.
 2. Verify the HCP and GitHub OIDC issuers and their audiences. If GitHub
    alone is absent, follow [the issuer procedure](#add-a-missing-github-issuer)
    before App setup. For project registration check the
-   actual private GitHub subject format, DNS ownership, region, resource
+   actual private GitHub subject format, region, resource
    availability, IAM limits, HCP usage and account budget against live
    records. Review the [grants](../templates/production/v1/enrolment/bootstrap/project/policies.tf)
    including visibility of regional log group names. A missing issuer,
@@ -52,17 +52,24 @@ credentials into command arguments.
    Actions variable setup. See [provider inputs and rotation](../templates/production/v1/enrolment/bootstrap/README.md).
 4. For the first project only, copy the [example inventory](../templates/production/v1/examples/enrolment-inventory.json)
    into the private folder as `inventory.json`. Replace the synthetic
-   account, organisation, region, DNS zone, budget, capacity, retired IDs,
-   Dev and rehearsal reservations with verified values. Start at generation
-   zero with an empty project map. For every subsequent registration retain
-   the entire accepted inventory, including all other projects.
+   account, organisation, region, budget, capacity, retired IDs, Dev and
+   rehearsal reservations with verified values. Start at generation zero
+   with an empty project map. If you have a verified parent zone, supply
+   its name and hosted zone ID. Otherwise set `"parent_zone": null` and
+   `"zone_id": null` before the first fingerprint. No domain purchase or
+   hosted zone is required for registration. For every subsequent
+   registration retain the entire accepted inventory, including all other
+   projects. Before provisioning DNS, verify ownership and review a
+   separate change to bind a deferred zone. Never edit a sealed inventory
+   by hand to add a zone.
 5. Copy [example setup](../templates/production/v1/examples/enrolment-setup.json)
    as `setup.json` and replace all example values privately. Supply
    the original IAM administrator ARN and alert recipient, current HCP
    usage, other planned growth, selected key and new project. Use a
    unique 3–12 character lowercase alphanumeric key starting with a letter,
-   a free /16 in 10.0.0.0/8, verified peak allocations, the exact build
-   subject on `main`, and the reusable publisher pinned to the approved
+   a unique lowercase label in `domain` (the key works even with DNS
+   deferred), a free /16 in 10.0.0.0/8, verified peak allocations, the exact
+   build subject on `main`, and the reusable publisher pinned to the approved
    full GptClaw commit SHA. Use key version 1. Never put credentials in
    either JSON file. Recheck capacity before every resumed window.
 

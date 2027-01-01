@@ -59,14 +59,19 @@ def validate(ledger):
     exact(ledger, fields)
     capacity, projects, retired = ledger["capacity"], ledger["projects"], ledger["retired"]
     exact(capacity, CAPACITY)
+    # This registration never provisions DNS. Keep the explicit choice in the sealed inventory.
+    parent, zone_id = ledger["parent_zone"], ledger["zone_id"]
+    if parent is not None or zone_id is not None:
+        require(isinstance(parent, str) and isinstance(zone_id, str)
+                and re.fullmatch("Z[A-Z0-9]+", zone_id)
+                and re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}", parent),
+                "supply both DNS zone fields or set both to null for deferred DNS")
     require(
         type(ledger["version"]) is int and ledger["version"] == 1
         and nonnegative(ledger["generation"])
         and re.fullmatch("[0-9]{12}", ledger["account_id"])
         and re.fullmatch("[a-z]{2}-[a-z]+-[0-9]+", ledger["region"])
         and re.fullmatch("[A-Za-z0-9_-]+", ledger["organization"])
-        and re.fullmatch("Z[A-Z0-9]+", ledger["zone_id"])
-        and re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}", ledger["parent_zone"])
         and nonnegative(ledger["budget_usd"]) and ledger["budget_usd"] > 0
         and isinstance(retired, list) and all(identifier(k) for k in retired)
         and len(set(retired)) == len(retired) and isinstance(projects, dict)
@@ -95,8 +100,9 @@ def validate(ledger):
             re.fullmatch("ghain-[a-zA-Z0-9]+", project["hcp_installation_id"])
             and re.fullmatch("user-[a-zA-Z0-9]+", project["notification_user_id"])
             and type(project["key_version"]) is int and project["key_version"] == 1
+            and isinstance(project["domain"], str)
             and re.fullmatch("[a-z][a-z0-9-]{0,55}[a-z0-9]", project["domain"])
-            and len(project["domain"] + "." + ledger["parent_zone"]) <= 253
+            and (parent is None or len(project["domain"] + "." + parent) <= 253)
             and nonnegative(project["allocation_usd"]) and project["allocation_usd"] > 0
             and all(nonnegative(n) for n in project["peak"].values()),
             "invalid project allocation or integration",

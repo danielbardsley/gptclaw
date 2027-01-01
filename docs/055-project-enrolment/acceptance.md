@@ -42,13 +42,25 @@ These checks used Linux and synthetic PowerShell-style input. Windows
 execution, live provider ownership, AWS permissions, the HCP run and
 access removal still need private evidence under EN-AC01 and EN-AC02.
 
+## Enrolment before domain selection
+
+Local checks passed with synthetic inputs. The production suite passed
+91 tests, with 10 bootstrap and four mail tests also passing. The account
+helper accepted two explicit JSON nulls through the simulated issuer
+registration. Both DNS choices produced identical Terraform files, expected
+actions and product registrations through activation. Tests rejected
+partial records, duplicate labels and a changed inventory fingerprint.
+The private product's nine offline checks passed with both the pinned
+publisher and the updated helper. Their connected exports matched byte
+for byte. No zone ownership, live deployment or DNS change was tested.
+
 ## Private evidence still needed
 
 | Criterion | Required live observations |
 |---|---|
 | EN-AC01 | Verify prior access closure and original role sessions, no-change plans for both existing states, retained budget and recipient, unchanged Dev health. Keep actual notification receipt under SPEC-054 T05f. |
 | EN-AC02 | Verify the dedicated App installation and that only the minimal root from `enrolment/product/` and generated inputs and metadata reach HCP's `product/` directory. Trace the owner's `release/production` push through Actions and VCS ingress to one automatic marker apply. Match the trusted HCP sender, generated `terraform/production` SHA, workspace, run ID and terminal result. Check failure reporting, credential removal and closure after interruption. |
-| EN-AC03 | Reconcile project reservation, account grants, exact repository, ECR, role policies, private state and bindings. Verify capacity, [costs](costs.md) and harmless identity checks. Leave application launch disabled. |
+| EN-AC03 | Reconcile project reservation, account grants, exact repository, ECR, role policies, private state and bindings. Verify the unique label, zone ownership or explicit deferral, capacity, [costs](costs.md) and harmless identity checks. Leave application launch disabled. |
 | EN-AC04 | After removing all setup access, use two owner pushes. Observe one retained log group and the later in-place tag update. Compare creation time, AWS principals and run outcomes. Record actual no-change plans for all three workspaces. |
 | EN-AC05 | Verify read-only denials on approved targets, recovery from a lost receipt, forward repair, residual costs and unchanged Dev. Simulate prohibited writes only. |
 

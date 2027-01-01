@@ -70,6 +70,48 @@ class Registration(unittest.TestCase):
         self.assertEqual(len(inventory.assets(ledger, "bootstrap")), 54)
         self.assertEqual(len(inventory.assets(ledger, "foundation")), 3)
 
+    def test_deferred_dns_keeps_registration_and_terraform_identical(self):
+        bound = self.ledger
+        deferred = dict(bound, parent_zone=None, zone_id=None)
+        for phase, key, change in [
+            ("bootstrap-check", "", {}), ("foundation-check", "", {}), ("github-issuer", "", {}),
+            ("publisher", "alpha", self.project), ("connect", "alpha", {}),
+            ("permit", "alpha", {"workspace_id": "ws-one"}), ("registry", "alpha", {}),
+            ("activate", "alpha", {}),
+        ]:
+            with self.subTest(phase=phase):
+                args = phase, key, change, self.setup["account"]
+                root, bound, _, files, actions = inventory.package(bound, *args)
+                other, deferred, archive, rendered, planned = inventory.package(deferred, *args)
+                release.check_archive(archive, files)
+                self.assertEqual((other, rendered, planned), (root, files, actions))
+                self.assertEqual(deferred, dict(bound, parent_zone=None, zone_id=None))
+                if key:
+                    self.assertEqual(inventory.registration(bound, key), inventory.registration(deferred, key))
+
+        # A request cannot drop an accepted zone by changing the private inventory.
+        packet = self.packet()
+        seal = launch.digest(self.ledger)
+        packet["ledger"] = dict(self.ledger, parent_zone=None, zone_id=None)
+        with self.assertRaisesRegex(launch.Blocked, "stale private registry"):
+            registration.validate(packet, seal, dt.datetime.now(dt.UTC))
+
+    def test_dns_pair_and_project_label_are_explicit(self):
+        for missing in ("parent_zone", "zone_id"):
+            with self.subTest(missing=missing), self.assertRaises(launch.Blocked):
+                inventory.validate({k: v for k, v in self.ledger.items() if k != missing})
+        for invalid in [dict(parent_zone=None), dict(zone_id=None), dict(parent_zone="", zone_id=""),
+                        dict(parent_zone=False, zone_id=False), dict(parent_zone="bad..zone"), dict(zone_id="bad")]:
+            with self.subTest(invalid=invalid), self.assertRaises(launch.Blocked):
+                inventory.validate(dict(self.ledger, **invalid))
+        long_zone = ".".join(["a" * 62] * 4)
+        with self.assertRaises(launch.Blocked):
+            inventory.advance(dict(self.ledger, parent_zone=long_zone), "publisher", "alpha", self.project)
+        deferred = dict(self.ledger, parent_zone=None, zone_id=None)
+        for label in (None, "", "Bad", "a.b"):
+            with self.subTest(label=label), self.assertRaises(launch.Blocked):
+                inventory.advance(deferred, "publisher", "alpha", dict(self.project, domain=label))
+
     def test_github_issuer_only_once_without_project_or_private_github_inputs(self):
         seal = launch.digest(self.ledger)
         packet = self.packet("github-issuer")
@@ -108,6 +150,7 @@ class Registration(unittest.TestCase):
         self.assertEqual(later[-1][registration.continuation.GITHUB_ISSUER], "no-op")
 
     def test_account_only_cli_baselines_confirmation_and_clean_refresh(self):
+        self.ledger.update(parent_zone=None, zone_id=None)
         settings = dict(self.setup, selected="", project={})
         seal = launch.digest(self.ledger)
         steps = []
@@ -163,7 +206,7 @@ class Registration(unittest.TestCase):
             self.assertEqual(names, set())
             self.assertFalse(list(folder.glob("export-*")))
             updated = launch.read(folder / "inventory.json")
-            self.assertEqual(updated["github_issuer"], "managed")
+            self.assertEqual(updated, dict(self.ledger, generation=1, github_issuer="managed"))
             self.assertEqual(seal, launch.digest(updated))
 
     def test_registry_limits_and_no_skipping(self):
@@ -192,6 +235,10 @@ class Registration(unittest.TestCase):
         aliases = json.loads(files["bootstrap/aliases.tf.json"])["provider"]["github"]
         self.assertEqual([x["alias"] for x in aliases], ["repo_alpha", "repo_beta"])
         self.assertNotEqual(aliases[0]["token"], aliases[1]["token"])
+        deferred = dict(first, parent_zone=None, zone_id=None)
+        inventory.advance(deferred, "publisher", "beta", second)
+        with self.assertRaisesRegex(launch.Blocked, "duplicate"):
+            inventory.advance(deferred, "publisher", "beta", dict(second, domain=self.project["domain"]))
         for field in ["repository", "repository_id", "domain", "cidr", "installation_id", "publisher_app_id"]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 inventory.advance(first, "publisher", "beta", dict(second, **{field: self.project[field]}))

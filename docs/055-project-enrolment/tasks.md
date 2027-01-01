@@ -38,6 +38,9 @@ remain separate from code review.
 - [x] **EN-T05 · Enrolment**. Validate the private inventory and a second
   synthetic project. Stage separate build, deployment and readback roles,
   immutable registry, reservations and private bindings. **EN-03 → EN-AC03**
+  - [x] Allow deferred DNS in the private inventory. Test both zone
+    fields, unique labels, the inventory fingerprint and unchanged
+    Terraform packages and product exports. **EN-03 → EN-AC03**
   - [ ] Enrol the selected private project, verify real isolation,
     reconcile AWS and HCP inventory and revoke temporary access.
 - [x] **EN-T06 · Demonstration path**. Implement initial log group,
