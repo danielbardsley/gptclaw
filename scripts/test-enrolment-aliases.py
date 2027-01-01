@@ -20,7 +20,7 @@ sys.path.pop(0)
 ADMIN = {"alert_email": "owner@example.invalid", "administrator_arn": "arn:aws:iam::111122223333:user/operator"}
 ACCOUNT = {
     "version": 1, "generation": 0, "account_id": "111122223333", "region": "us-east-1",
-    "organization": "Example", "parent_zone": "example.invalid", "zone_id": "ZEXAMPLE",
+    "organization": "Example", "parent_zone": None, "zone_id": None,
     "budget_usd": 100, "capacity": dict.fromkeys(inventory.CAPACITY.split(), 10),
     "reserved_cidrs": ["10.0.0.0/16", "10.1.0.0/16"], "retired": [], "projects": {},
 }

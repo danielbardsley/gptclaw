@@ -36,7 +36,7 @@ credentials into command arguments.
 2. Verify the HCP and GitHub OIDC issuers and their audiences. If GitHub
    alone is absent, follow [the issuer procedure](#add-a-missing-github-issuer)
    before App setup. For project registration check the
-   actual private GitHub subject format, DNS ownership, region, resource
+   actual private GitHub subject format, region, resource
    availability, IAM limits, HCP usage and account budget against live
    records. Review the [grants](../templates/production/v1/enrolment/bootstrap/project/policies.tf)
    including visibility of regional log group names. A missing issuer,
@@ -52,19 +52,34 @@ credentials into command arguments.
    Actions variable setup. See [provider inputs and rotation](../templates/production/v1/enrolment/bootstrap/README.md).
 4. For the first project only, copy the [example inventory](../templates/production/v1/examples/enrolment-inventory.json)
    into the private folder as `inventory.json`. Replace the synthetic
-   account, organisation, region, DNS zone, budget, capacity, retired IDs,
-   Dev and rehearsal reservations with verified values. Start at generation
-   zero with an empty project map. For every subsequent registration retain
-   the entire accepted inventory, including all other projects.
+   account, organisation, region, budget, capacity, retired IDs, Dev and
+   rehearsal reservations with verified values. Start at generation zero
+   with an empty project map. If you have a verified parent zone, supply
+   its name and hosted zone ID. Otherwise set `"parent_zone": null` and
+   `"zone_id": null` before the first fingerprint. No domain purchase or
+   hosted zone is required for registration. For every subsequent
+   registration retain the entire accepted inventory, including all other
+   projects. Before provisioning DNS, verify ownership and review a
+   separate change to bind a deferred zone. Never edit a sealed inventory
+   by hand to add a zone.
 5. Copy [example setup](../templates/production/v1/examples/enrolment-setup.json)
    as `setup.json` and replace all example values privately. Supply
    the original IAM administrator ARN and alert recipient, current HCP
    usage, other planned growth, selected key and new project. Use a
    unique 3–12 character lowercase alphanumeric key starting with a letter,
-   a free /16 in 10.0.0.0/8, verified peak allocations, the exact build
-   subject on `main`, and the reusable publisher pinned to the approved
+   a unique lowercase label in `domain` (the key works even with DNS
+   deferred), a free /16 in 10.0.0.0/8, verified peak allocations, the exact
+   build subject on `main`, and the reusable publisher pinned to the approved
    full GptClaw commit SHA. Use key version 1. Never put credentials in
    either JSON file. Recheck capacity before every resumed window.
+
+The version 1 project `cidr` is a private address reservation only.
+Keep it distinct from Dev, other projects and rehearsal space. It never
+selects or creates a VPC. A zero peak means no capacity is allocated for
+that service. Neither the label nor any capacity reservation grants
+permission to deploy a service. Retain the private record unchanged for
+any later reviewed migration to shared infrastructure. Preserve the
+existing marker, indexed log group, registry, workspace and project ID.
 
 ```sh
 python3 -B templates/production/v1/enrol.py preflight /absolute/private/directory OWNER/gptclaw
@@ -76,6 +91,38 @@ only to temporary account administration. For the initial inventory, set
 its environment **variable** `ENROLMENT_INVENTORY_SHA256` to the printed
 fingerprint. On later runs compare it with the accepted fingerprint.
 Never reset this value to work around a mismatch.
+
+### Prepare new account files without pasting a script
+
+For a first registration with a missing GitHub issuer and deferred DNS,
+the [workstation helper](../templates/production/v1/prepare_account.py)
+can prepare both private JSON files in step 4 and the account-only part
+of step 5. Run it from a clean reviewed checkout. Use a new local folder
+outside Git on encrypted storage. Do not run it if an accepted inventory,
+retired IDs or an existing deployment already needs to be reconciled.
+
+Replace the example values with the reviewed AWS profile, region, account
+suffix, HCP organisation, current usage, other reserved growth, distinct
+IPv4 range count and two unused candidate ranges. The example is one
+PowerShell command. There is no interactive prompt.
+
+```powershell
+py -3.12 -I -B templates/production/v1/prepare_account.py "$env:LOCALAPPDATA\GptClaw\enrolment-055" --profile example --region us-east-1 --organization Example --account-ending 7890 --hcp-used 25 --other-growth 0 --range-count 2 --rehearsal 10.1.0.0/16 --project-range 10.2.0.0/16
+```
+
+The helper checks the IAM user, existing budget and alert, the tagged Dev
+VPC, all regional VPC IPv4 ranges and headroom for the issuer and first
+project. Verify any planned or connected networks outside this regional
+inventory separately. It reserves the existing ranges and rehearsal space.
+It only checks the project candidate, which belongs in the later project
+entry. All application capacity ceilings start at zero. The tool creates
+a new owner-only directory and refuses an existing path. On interruption,
+inspect any local files privately. Never overwrite a previous registration.
+
+Review the saved account, administrator, monthly amount, recipient and
+network reservations against your approved records. Continue with
+`enrol.py preflight` from the reviewed main revision before setting the
+fingerprint. This preparation never sets a variable or opens access.
 
 ## Add a missing GitHub issuer
 
@@ -178,7 +225,7 @@ expected at any phase.
 
 | Selection | Expected effect and next action |
 |---|---|
-| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. For the first project verify 14 and 2 retained addresses respectively, including the unchanged budget and every recipient. Selecting `github-issuer` or `publisher` runs missing checks automatically. |
+| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. Before the first project expect 14 bootstrap addresses with an external or absent GitHub issuer, or 15 after creating it here. Verify both foundation addresses including the unchanged budget and every recipient. Selecting `github-issuer` or `publisher` runs missing checks automatically. |
 | `publisher` | At the pause, provide sensitive `TF_VAR_github_tokens` including variable writes for the selected repository, and sensitive `TF_VAR_publisher_keys` as a JSON map from the selected key to its App signing key. Review eight additions. Remove the one-time key input immediately after apply and reduce the setup token to reads. Push only the provisional export using the [private procedure](deploy-enrolled-project.md#prepare-the-private-repository). |
 | `connect` | Verify 11 additions for the VCS workspace, settings, notification, role bindings and two deny-only deployment roles with boundaries. Keep the connected export local until initialisation finishes. |
 | `initialize` | Confirm one built-in provisional marker against the exact generated VCS commit through Actions. Now push the connected export once. Prove one automatic in-place marker change, terminal HCP feedback and the [failure cases](deploy-enrolled-project.md#check-whether-hcp-can-report-completion). Stop here if the integration cannot supply the evidence. |

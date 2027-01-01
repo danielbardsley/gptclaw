@@ -24,6 +24,10 @@ remain separate from code review.
     and budget privately. Keep T05f pending until alert delivery is observed.
   - [x] Implement the optional `github-issuer` phase, scoped policy generator
     and offline issuer retention tests for EN-AC01 and EN-AC02.
+  - [x] Replace multi-line setup pastes with a non-interactive
+    [account file helper](../../templates/production/v1/prepare_account.py).
+    Exercise the real preflight against synthetic inputs and verify
+    private file permissions. **EN-01 → EN-AC01**
   - [ ] Where absent, independently review and create only the issuer.
     Verify its URL, sole STS audience, tags, 15-address no-change refresh,
     access closure and unchanged foundation before project registration.
@@ -38,6 +42,10 @@ remain separate from code review.
 - [x] **EN-T05 · Enrolment**. Validate the private inventory and a second
   synthetic project. Stage separate build, deployment and readback roles,
   immutable registry, reservations and private bindings. **EN-03 → EN-AC03**
+  - [x] Allow deferred DNS in the private inventory. Test both zone
+    fields, unique labels and inventory fingerprints. Verify that private
+    network and capacity reservations never select application resources
+    or change Terraform packages or product exports. **EN-03 → EN-AC03**
   - [ ] Enrol the selected private project, verify real isolation,
     reconcile AWS and HCP inventory and revoke temporary access.
 - [x] **EN-T06 · Demonstration path**. Implement initial log group,

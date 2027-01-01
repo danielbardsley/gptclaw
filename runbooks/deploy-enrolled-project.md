@@ -18,8 +18,11 @@ this trust decision before adding writers, Apps or new AWS permissions.
 
 ## Prepare the private repository
 
-During each authorised registration stage, use the reviewed GptClaw version
-that matches the pinned publisher. The registration helper produces
+Use reviewed GptClaw `main` for account administration. Keep the product's
+approved full publisher pin for release verification. If those revisions
+differ, verify that the caller, publisher, enrolment roots and generated
+export still match the pin before pushing. Stop on a mismatch. Never point
+the account helper at the application root. The registration helper produces
 `export-<stage>-<generation>/` on the operator workstation. If missing,
 run the [export helper](../templates/production/v1/enrol.py) from the
 GptClaw root with the private registration directory outside Git.
