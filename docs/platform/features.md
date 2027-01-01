@@ -1,7 +1,7 @@
 # GptClaw Platform Feature Catalogue
 
 - **Status:** Directional backlog; not a specification
-- **Last updated:** 2026-12-21 (America/New_York)
+- **Last updated:** 2027-01-01 (America/New_York)
 - **Architecture:** [GptClaw platform architecture](./architecture.md)
 - **Mobile delivery track:** [React Native / Expo sequence](./sequence-mobile.md)
 
@@ -291,6 +291,7 @@ promotion remain separate decisions for each product.
 | PRD-011 | Production application email | 6 | In review | Replace captured mail with verified transactional sending, monitored replies or inbound processing, delivery checks and suppression. |
 | PRD-012 | Shared AWS account foundation | 6 | In review | Onboard multiple projects into one account with independent deployments, data, state and roles. Review shared capacity and prove isolation through recovery and retirement. |
 | PRD-013 | Ongoing deployment access and first production project | 6 | In review | [SPEC-055](../055-project-enrolment/spec.md) extends the [deployed account baseline](../054-production-launch/acceptance.md#initial-account-on-hcp-terraform-free). Prove a project can make and repeat one bounded change while Dev and neighbouring projects stay isolated. |
+| PRD-014 | Shared production for small applications | 6 | Draft | [SPEC-056](../056-shared-production/spec.md) proposes shared regional ingress, Fargate and private PostgreSQL with independent releases, recovery and an exit to dedicated infrastructure. [Cost comparison](../056-shared-production/technical-design.md#monthly-aws-costs). |
 
 ## 17. Suggested specification sequence
 
