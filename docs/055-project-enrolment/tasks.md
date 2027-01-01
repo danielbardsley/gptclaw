@@ -24,6 +24,10 @@ remain separate from code review.
     and budget privately. Keep T05f pending until alert delivery is observed.
   - [x] Implement the optional `github-issuer` phase, scoped policy generator
     and offline issuer retention tests for EN-AC01 and EN-AC02.
+  - [x] Replace multi-line setup pastes with a non-interactive
+    [account file helper](../../templates/production/v1/prepare_account.py).
+    Exercise the real preflight against synthetic inputs and verify
+    private file permissions. **EN-01 → EN-AC01**
   - [ ] Where absent, independently review and create only the issuer.
     Verify its URL, sole STS audience, tags, 15-address no-change refresh,
     access closure and unchanged foundation before project registration.

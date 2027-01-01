@@ -92,6 +92,38 @@ its environment **variable** `ENROLMENT_INVENTORY_SHA256` to the printed
 fingerprint. On later runs compare it with the accepted fingerprint.
 Never reset this value to work around a mismatch.
 
+### Prepare new account files without pasting a script
+
+For a first registration with a missing GitHub issuer and deferred DNS,
+the [workstation helper](../templates/production/v1/prepare_account.py)
+can prepare both private JSON files in step 4 and the account-only part
+of step 5. Run it from a clean reviewed checkout. Use a new local folder
+outside Git on encrypted storage. Do not run it if an accepted inventory,
+retired IDs or an existing deployment already needs to be reconciled.
+
+Replace the example values with the reviewed AWS profile, region, account
+suffix, HCP organisation, current usage, other reserved growth, distinct
+IPv4 range count and two unused candidate ranges. The example is one
+PowerShell command. There is no interactive prompt.
+
+```powershell
+py -3.12 -I -B templates/production/v1/prepare_account.py "$env:LOCALAPPDATA\GptClaw\enrolment-055" --profile example --region us-east-1 --organization Example --account-ending 7890 --hcp-used 25 --other-growth 0 --range-count 2 --rehearsal 10.1.0.0/16 --project-range 10.2.0.0/16
+```
+
+The helper checks the IAM user, existing budget and alert, the tagged Dev
+VPC, all regional VPC IPv4 ranges and headroom for the issuer and first
+project. Verify any planned or connected networks outside this regional
+inventory separately. It reserves the existing ranges and rehearsal space.
+It only checks the project candidate, which belongs in the later project
+entry. All application capacity ceilings start at zero. The tool creates
+a new owner-only directory and refuses an existing path. On interruption,
+inspect any local files privately. Never overwrite a previous registration.
+
+Review the saved account, administrator, monthly amount, recipient and
+network reservations against your approved records. Continue with
+`enrol.py preflight` from the reviewed main revision before setting the
+fingerprint. This preparation never sets a variable or opens access.
+
 ## Add a missing GitHub issuer
 
 Skip this section if the compatible GitHub issuer already exists. Leave its

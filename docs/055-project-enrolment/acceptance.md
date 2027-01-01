@@ -64,6 +64,17 @@ reader observed one simulated identity and creation time throughout.
 Application files were excluded. No zone ownership, live deployment or
 DNS change was tested.
 
+## Workstation preparation
+
+The new [account helper](../../templates/production/v1/prepare_account.py)
+and the real `enrol.py preflight` ran with synthetic AWS CLI responses in a
+temporary local directory. The production suite passed 96 tests, with 10
+bootstrap and four mail tests passing separately. Tests covered private
+files, conflicting inventory, wrong accounts, an untagged Dev VPC, missing
+budget data, capacity, redacted errors and existing paths. The Windows CI
+job exercises the same scenarios and checks the inherited file permissions.
+Record its outcome in the PR. Live account review and enrolment remain open.
+
 ## Private evidence still needed
 
 | Criterion | Required live observations |
