@@ -46,7 +46,7 @@ class QualityTests(unittest.TestCase):
         for family, names in paths.items():
             versions = ['1.1.1', '1.2.0', '1.2.1']
             if family.startswith('expo-'):
-                versions.append('1.2.2')
+                versions.extend(['1.2.2', '1.2.3'])
             for version in versions:
                 root = releases/family/version
                 for name in names:
@@ -74,14 +74,18 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(families), 11)
         for name in families:
             with self.subTest(template=name):
-                successor = '1.2.2' if name.startswith('expo-') or name == 'nextjs-static' else '1.2.1'
+                successor = '1.2.2' if name == 'nextjs-static' else '1.2.1'
+                if name.startswith('expo-'):
+                    successor = '1.2.3'
                 current = cells[name, successor]
                 self.assertEqual(current['checks'], 'static' if name == 'nextjs-static' else 'full')
                 versions = ['1.1.0' if name == 'fastify' else '1.2.0']
                 if name in {'expo-development-notes', 'expo-notes', 'fastapi-postgres', 'notes', 'notes-postgres'}:
                     versions.append('1.1.1')
-                if successor == '1.2.2':
+                if successor in {'1.2.2', '1.2.3'}:
                     versions.append('1.2.1')
+                if successor == '1.2.3':
+                    versions.append('1.2.2')
                 for version in versions:
                     self.assertEqual(cells[name, version]['checks'], 'historical-generation')
                     self.assertIn('Successor: '+name+'@'+successor, cells[name, version]['reason'])
