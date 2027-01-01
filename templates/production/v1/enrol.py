@@ -133,7 +133,7 @@ def pin(repo):
 
 def make_request(remote, settings, ledger, phase, deadline, checks):
     """Collect volatile provider identifiers automatically. Never transfer evidence bodies."""
-    project = "" if phase in registration.BASELINE else settings["selected"]
+    project = "" if phase in registration.ACCOUNT_PHASES else settings["selected"]
     initial_access.check_window({"expires_at": deadline})
     anchors = access_window.capture(remote, ledger["organization"], ledger["account_id"])
     change = settings["project"] if phase == "publisher" else {}
@@ -204,7 +204,7 @@ def run_step(folder, repo, packet, sha, *, observe=False):
         write_new(review, publication.encode({"receipt": receipt}))
         require(input("Inspect this exact HCP plan. Enter APPLY to confirm it through Actions. ") == "APPLY",
                 "confirmation declined, preserve the request")
-        if phase not in registration.BASELINE | {"publisher"}:
+        if phase not in registration.ACCOUNT_PHASES | {"publisher"}:
             reg = inventory.registration(updated, packet["selected"])
             if phase == "connect":
                 reg["stage"] = "provisional"
@@ -232,7 +232,10 @@ def validate_settings(folder):
     exact(settings, "account selected project hcp_used other_growth")
     exact(settings["account"], "administrator_arn alert_email")
     key = settings["selected"]
-    if key not in ledger["projects"]:
+    if key == "":
+        require(not ledger["projects"] and settings["project"] == {},
+                "account-only setup cannot include a project")
+    elif key not in ledger["projects"]:
         inventory.advance(ledger, "publisher", key, settings["project"])
     else:
         require(settings["project"] == {k: ledger["projects"][key][k] for k in inventory.PROJECT.split()},
@@ -261,22 +264,26 @@ def register(folder, repo, resume=None):
             while True:
                 ledger, settings = validate_settings(folder)
                 options = ["bootstrap-check", "foundation-check"]
-                stage = ledger["projects"].get(settings["selected"], {}).get("stage")
-                options += {None: ["publisher"], "publisher": ["connect"], "connected": ["initialize", "permit"],
-                            "ecr": ["registry"], "provisioned": ["activate"], "active": []}[stage]
+                if settings["selected"]:
+                    stage = ledger["projects"].get(settings["selected"], {}).get("stage")
+                    options += {None: ["publisher"], "publisher": ["connect"], "connected": ["initialize", "permit"],
+                                "ecr": ["registry"], "provisioned": ["activate"], "active": []}[stage]
+                elif ledger["generation"] == 0:
+                    options.append("github-issuer")
                 phase = input("Select " + ", ".join(options) + " or close. ").strip()
                 if phase == "close":
                     return
                 require(phase in options, "choose a valid next phase")
                 require(checks["setup"] == digest(settings), "setup changed during registration")
                 # Close both pre-existing states with a real refresh before changing access.
-                if phase == "publisher":
+                if phase in {"github-issuer", "publisher"}:
                     for root in ("bootstrap", "foundation"):
                         label = root + "_no_change"
                         if label not in checks:
                             baseline = make_request(remote, settings, ledger, root + "-check", deadline,
                                                     {"setup": checks["setup"]})
                             checks[label] = run_step(folder, repo, baseline, sha)
+                if phase == "publisher":
                     answer = input("Both baselines are clean. Set sensitive TF_VAR_github_tokens and "
                                    "TF_VAR_publisher_keys in bootstrap. Press Enter when saved or type close. ")
                     if answer == "close":
@@ -285,6 +292,14 @@ def register(folder, repo, resume=None):
                 wanted = {k: checks[k] for k in registration.required_evidence(phase)}
                 packet = make_request(remote, settings, ledger, phase, deadline, wanted)
                 receipt = run_step(folder, repo, packet, sha)
+                if phase == "github-issuer":
+                    # The existing observations and HCP usage now predate the new issuer.
+                    # Refresh the accepted address before closing this account-only window.
+                    current = read(folder / "inventory.json")
+                    refresh = make_request(remote, settings, current, "bootstrap-check", deadline,
+                                           {"setup": checks["setup"]})
+                    run_step(folder, repo, refresh, sha)
+                    return
                 if phase in registration.BASELINE:
                     checks[phase.split("-")[0] + "_no_change"] = receipt
                 if phase == "publisher":
@@ -320,14 +335,21 @@ def main():
     print("Accepted inventory fingerprint", digest(ledger))
     key = settings["selected"]
     if args.operation == "export":
+        require(key, "account-only setup has no project export")
         print("Review the private files in", export(args.folder, ledger, key, args.workspace_id))
     if args.operation == "preflight":
-        target = inventory.advance(ledger, "publisher", key, settings["project"]) if key not in ledger["projects"] else ledger
-        repository(inventory.registration(target, key))
-        growth = 42 if key not in ledger["projects"] else 0
-        require(14 <= settings["hcp_used"] <= 500 and settings["other_growth"] >= 0
-                and settings["hcp_used"] + settings["other_growth"] + growth <= 500,
-                "check HCP usage and remaining headroom")
+        if key:
+            target = inventory.advance(ledger, "publisher", key, settings["project"]) if key not in ledger["projects"] else ledger
+            repository(inventory.registration(target, key))
+            growth = 42 if key not in ledger["projects"] else 0
+        else:
+            growth = int(ledger["generation"] == 0)
+        used, reserved = settings["hcp_used"], settings["other_growth"]
+        require(inventory.nonnegative(used) and used >= 14 and inventory.nonnegative(reserved)
+                and used + reserved + growth <= 500, "check HCP usage and remaining headroom")
+        if not key:
+            print("Account only. Additional HCP resources for GitHub issuer:", growth)
+            return
         print("First registration needs 42 HCP-managed resources and one publisher secret.")
         print("Check budget, temporary grant scope, issuer ownership, quota and costs in the runbook.")
         print("Registration creates no public service or database.")

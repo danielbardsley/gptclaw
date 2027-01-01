@@ -25,3 +25,12 @@
   generation routing and the release catalogue against the merged baseline.
 - [ ] Confirm the [quality matrix and private application checks](https://github.com/danielbardsley/gptclaw/pull/143/checks)
   before merge. Record the final runs on the PR.
+
+## Expo audit repair on PR #144
+
+- [x] Reproduce both vulnerable lock graphs and verify both patched graphs
+  under the pinned Node and pnpm versions with no advisory exceptions.
+- [x] Seal the four 1.2.3 successors, check the historical release bytes,
+  update the mobile fixtures and verify exact override restrictions.
+- [ ] Confirm all generated checks, private application checks and the
+  complete repository suite on the final [PR revision](https://github.com/danielbardsley/gptclaw/pull/144/checks).

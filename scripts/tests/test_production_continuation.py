@@ -188,6 +188,43 @@ class Continuation(unittest.TestCase):
             finally:
                 self.assertEqual(output.getvalue(), "")
 
+    def test_github_issuer_admits_only_one_expected_creation(self):
+        remote = Remote("bootstrap")
+        remote.context.update(phase="github-issuer", sensitive_inputs=[])
+        path = "bootstrap/deployment.auto.tfvars.json"
+        config = dict(json.loads(remote.files[path]), manage_github_issuer=True)
+        remote.files[path] = json.dumps(config).encode()
+        issuer = continuation.GITHUB_ISSUER
+        remote.expected[issuer] = "create"
+        continuation._validate(remote.context, remote.files, remote.expected)
+        for phase, extra in [("publisher", {}), ("bootstrap-check", {}), ("github-issuer", {"extra": "create"}),
+                             ("github-issuer", {"aws_iam_policy.boundary": "update"})]:
+            with self.assertRaises(launch.Blocked):
+                continuation._validate(dict(remote.context, phase=phase), remote.files, {**remote.expected, **extra})
+        remote.plan["attributes"].update({"has-changes": True, "resource-additions": 1})
+        remote.doc["applyable"] = True
+        after = {"url": "https://token.actions.githubusercontent.com", "client_id_list": ["sts.amazonaws.com"]}
+        change = {"actions": ["create"], "after": after}
+        remote.doc["resource_changes"].append({"mode": "managed", "address": issuer, "change": change})
+        self.assertTrue(continuation._plan(remote, "plan-New", remote.expected, config))
+        for invalid in [dict(url="https://other.invalid"), dict(client_id_list=["sts.amazonaws.com", "extra"]),
+                        dict(url="token.actions.githubusercontent.com"), dict(client_id_list=[])]:
+            change["after"] = dict(after, **invalid)
+            with self.assertRaises(launch.Blocked):
+                continuation._plan(remote, "plan-New", remote.expected, config)
+
+        # AWS may omit https:// on readback. Only accept it for the matching retained ARN.
+        host = "token.actions.githubusercontent.com"
+        config["initial"]["account_id"] = "111122223333"
+        remote.plan["attributes"].update({"has-changes": False, "resource-additions": 0})
+        remote.doc["applyable"] = False
+        remote.expected[issuer] = "no-op"
+        change.update(actions=["no-op"], after=dict(after, url=host, arn="arn:aws:iam::111122223333:oidc-provider/" + host))
+        self.assertFalse(continuation._plan(remote, "plan-New", remote.expected, config))
+        change["after"]["arn"] = "arn:aws:iam::444455556666:oidc-provider/" + host
+        with self.assertRaises(launch.Blocked):
+            continuation._plan(remote, "plan-New", remote.expected, config)
+
     def test_existing_account_refresh_without_apply(self):
         for root, count in (("bootstrap", 14), ("foundation", 2)):
             with self.subTest(root=root):

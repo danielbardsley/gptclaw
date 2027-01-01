@@ -27,6 +27,7 @@ MOBILE_PARSER_OVERRIDES = {
     'jsdom@20.0.3>parse5': '8.1.1',
     '@types/jsdom@20.0.1>parse5': '8.1.1',
 }
+MOBILE_FORGE_OVERRIDES = {**MOBILE_PARSER_OVERRIDES, 'node-forge': '1.7.0'}
 # query-string 7 uses require(). The fixed decoder exposes its function as the ESM default.
 MOBILE_PATCH_PACKAGE = 'query-string@7.1.3'
 MOBILE_PATCH_FILE = 'query-string-7.1.3.patch'
@@ -177,7 +178,7 @@ def validate_package(value, p):
 
 
 def validate_mobile_overrides(value, mobile, *, lock=False):
-    patched = (MOBILE_SECURITY_OVERRIDES, MOBILE_PARSER_OVERRIDES)
+    patched = (MOBILE_SECURITY_OVERRIDES, MOBILE_PARSER_OVERRIDES, MOBILE_FORGE_OVERRIDES)
     if 'overrides' in value:
         check(mobile and value['overrides'] in (LEGACY_MOBILE_OVERRIDES, *patched))
     if value.get('overrides') in patched:

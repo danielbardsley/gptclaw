@@ -94,9 +94,25 @@ locals {
   github_issuer = "arn:aws:iam::${var.initial.account_id}:oidc-provider/token.actions.githubusercontent.com"
 }
 
-# Reuse the approved issuer. Its creation, if needed, requires separate review.
+# Existing issuers stay externally owned. Only the separate account phase
+# can add this protected address to the accepted inventory.
+variable "manage_github_issuer" {
+  type     = bool
+  default  = false
+  nullable = false
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count          = var.manage_github_issuer ? 1 : 0
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+  depends_on     = [terraform_data.admission]
+
+  lifecycle { prevent_destroy = true }
+}
+
 data "aws_iam_openid_connect_provider" "github" {
-  count = length(var.projects) > 0 ? 1 : 0
+  count = length(var.projects) > 0 && !var.manage_github_issuer ? 1 : 0
   arn   = local.github_issuer
   lifecycle {
     postcondition {
@@ -115,5 +131,5 @@ module "project" {
   github_issuer = local.github_issuer
   hcp_issuer    = local.issuer
   publisher_key = var.publisher_keys == null ? "" : lookup(var.publisher_keys, each.key, "")
-  depends_on    = [terraform_data.admission, data.aws_iam_openid_connect_provider.github]
+  depends_on    = [terraform_data.admission, data.aws_iam_openid_connect_provider.github, aws_iam_openid_connect_provider.github]
 }

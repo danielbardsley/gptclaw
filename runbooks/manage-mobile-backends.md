@@ -7,7 +7,7 @@ and physical Android acceptance; consult the [evidence](../docs/036-mobile-pytho
 
 ## Create and bind
 
-Confirm `fastapi-postgres@1.2.1` and `expo-notes@1.2.2` are available
+Confirm `fastapi-postgres@1.2.1` and `expo-notes@1.2.3` are available
 with `gptclawctl templates list`
 before using this example. The template identifiers describe the starter.
 Use the project's actual API, schema and acceptance journey. A single Git root
@@ -20,7 +20,7 @@ example IDs and roots with the exact selected targets.
 
 ```bash
 gptclawctl new example-backend --template fastapi-postgres --template-version 1.2.1 --local-only
-gptclawctl new example-mobile --template expo-notes --template-version 1.2.2 --local-only
+gptclawctl new example-mobile --template expo-notes --template-version 1.2.3 --local-only
 gptclawctl db init --project-root /srv/forge/projects/example-backend
 gptclawctl start --project-root /srv/forge/projects/example-backend
 gptclawctl backend bind --project-root /srv/forge/projects/example-mobile --backend-root /srv/forge/projects/example-backend --api-url https://HOST.ts.net/projects/example-backend/api

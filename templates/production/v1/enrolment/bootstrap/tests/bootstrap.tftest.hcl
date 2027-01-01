@@ -8,6 +8,9 @@ mock_provider "aws" {
   mock_data "aws_iam_openid_connect_provider" {
     defaults = { client_id_list = ["aws.workload.identity", "sts.amazonaws.com"] }
   }
+  mock_resource "aws_iam_openid_connect_provider" {
+    defaults = { arn = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com" }
+  }
   mock_resource "aws_iam_policy" {
     defaults = { arn = "arn:aws:iam::111122223333:policy/example" }
   }
@@ -73,6 +76,7 @@ run "preserve_empty_administration" {
       terraform_data.admission.input == "gptclaw-foundation-111122223333" &&
       length(module.project) == 0 &&
       length(data.aws_iam_openid_connect_provider.github) == 0 &&
+      length(aws_iam_openid_connect_provider.github) == 0 &&
       tfe_workspace.foundation.name == terraform_data.admission.input &&
       !tfe_workspace.foundation.auto_apply && !tfe_workspace.foundation.allow_destroy_plan &&
       tfe_workspace.foundation.working_directory == "foundation" &&
@@ -94,6 +98,23 @@ run "preserve_empty_administration" {
   }
 }
 
+run "one_managed_github_issuer_without_project_access" {
+  command = plan
+  variables {
+    projects             = {}
+    manage_github_issuer = true
+  }
+  assert {
+    condition = (
+      length(module.project) == 0 &&
+      length(data.aws_iam_openid_connect_provider.github) == 0 &&
+      one(aws_iam_openid_connect_provider.github).url == "https://token.actions.githubusercontent.com" &&
+      one(one(aws_iam_openid_connect_provider.github).client_id_list) == "sts.amazonaws.com"
+    )
+    error_message = "Add just the shared GitHub issuer with the one STS audience."
+  }
+}
+
 run "only_publisher_bindings_before_connection" {
   command = plan
   variables {
@@ -102,6 +123,8 @@ run "only_publisher_bindings_before_connection" {
   }
   assert {
     condition = (
+      length(aws_iam_openid_connect_provider.github) == 0 &&
+      length(data.aws_iam_openid_connect_provider.github) == 1 &&
       length(jsondecode(aws_iam_policy.boundary.policy).Statement) == 1 &&
       toset(keys(module.project["alpha"].bindings)) == toset(["PUBLISHER_ROLE_ARN", "PUBLISHER_SECRET_ARN", "ENROLMENT_SHA256"])
     )

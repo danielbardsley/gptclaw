@@ -111,6 +111,8 @@ run "existing_budget" {{
     for phase, key, change in (
         ("bootstrap-check", "", {}),
         ("foundation-check", "", {}),
+        ("github-issuer", "", {}),
+        ("bootstrap-check", "", {}),
         ("publisher", "alpha", project("alpha", 2)),
         ("bootstrap-check", "", {}),
         ("connect", "alpha", {}),
@@ -128,7 +130,7 @@ run "existing_budget" {{
         ("foundation-check", "", {}),
     ):
         root, ledger, _, files, actions = inventory.package(ledger, phase, key, change, ADMIN)
-        step = f"{root}_{ledger['generation']}" if not key else phase + "_" + key
+        step = f"{phase.replace('-', '_')}_{ledger['generation']}"
         for path, body in files.items():
             target = directory / step / Path(path).relative_to(root)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -145,7 +147,7 @@ run "existing_budget" {{
                 data["publisher_keys"] = {key: "synthetic-new-key"}
         variables = "\n".join(f"    {k} = {json.dumps(v)}" for k, v in data.items())
         # Compare each rendered plan before advancing the shared mock state.
-        commands = ["plan", "apply"] if key else ["plan"]
+        commands = ["plan", "apply"] if set(actions.values()) != {"no-op"} else ["plan"]
         for command in commands:
             name = f"{command}_{step}"
             if command == "plan":

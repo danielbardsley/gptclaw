@@ -21,6 +21,7 @@ from launch import Blocked, digest, exact, fresh, require, unique
 
 
 ADMISSION = "terraform_data.admission"
+GITHUB_ISSUER = "aws_iam_openid_connect_provider.github[0]"
 BUDGET = 'aws_budgets_budget.limit["account"]'
 AWS_ENV = ("TFC_AWS_PROVIDER_AUTH", "TFC_AWS_PLAN_ROLE_ARN", "TFC_AWS_APPLY_ROLE_ARN")
 POLICIES = {"aws_iam_policy.boundary", *(f'aws_iam_policy.phase["{p}"]' for p in ("plan", "apply"))}
@@ -80,7 +81,15 @@ def _validate(context, files, expected):
     require(required <= files.keys() and any(k.endswith(".tf") for k in files),
             "incomplete account archive")
     config = json.loads(files[root + "/deployment.auto.tfvars.json"], object_pairs_hook=unique)
+    if context["phase"] == "github-issuer":
+        require(root == "bootstrap" and config["projects"] == {} and not extra
+                and expected == {**dict.fromkeys(BOOTSTRAP, "no-op"), GITHUB_ISSUER: "create"},
+                "issuer creation must be the sole addition to the original bootstrap")
+    elif GITHUB_ISSUER in expected:
+        require(expected[GITHUB_ISSUER] == "no-op", "preserve the managed GitHub issuer")
     if root == "bootstrap":
+        require(config.get("manage_github_issuer", False) is (GITHUB_ISSUER in expected),
+                "GitHub issuer ownership differs from the approved inventory")
         required_inputs = {"TF_VAR_github_tokens"} if config["projects"] else set()
         if context["phase"] == "publisher":
             require(sum(p["stage"] == "publisher" for p in config["projects"].values()) == 1,
@@ -259,6 +268,17 @@ def _plan(remote, pid, expected, config):
         require(item["mode"] == "managed" and address in expected and address not in seen
                 and change["actions"] == [expected[address]], "unapproved account resource or action")
         seen.add(address)
+        if address == GITHUB_ISSUER:
+            after = change["after"]
+            host = "token.actions.githubusercontent.com"
+            urls = {"https://" + host}
+            if expected[address] == "no-op":
+                # IAM GetOpenIDConnectProvider can return the host without the HTTPS scheme.
+                urls.add(host)
+                arn = f"arn:aws:iam::{config['initial']['account_id']}:oidc-provider/{host}"
+                require(after.get("arn") == arn, "wrong retained GitHub issuer ARN")
+            require(after.get("url") in urls and after.get("client_id_list") == ["sts.amazonaws.com"],
+                    "unexpected GitHub issuer or STS audience")
         if address == BUDGET:
             _check_budget(change["after"], config["account"])
         if address in POLICIES and expected[address] == "update":

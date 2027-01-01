@@ -8,13 +8,19 @@ Managed rollout/deployment remains separately authorized.
 
 ## Select and inspect
 
-Select `1.2.2` for `nextjs-static` and all four Expo families. Use `1.2.1`
+Select `1.2.3` for the four Expo families and `1.2.2` for `nextjs-static`. Use `1.2.1`
 for Next.js, FastAPI, notes, notes-postgres, fastapi-postgres and Fastify. The source
 catalogue defaults to Next.js 1.2.1. Installed providers keep their current
 catalogue until a separately authorized rollout. Existing applications require a
 reviewed source change. Historical releases remain available by exact version.
 Keep the Expo [decoder compatibility patch](../docs/051-template-ci-security-repair/technical-design.md)
-with the workspace and lockfile in mobile releases 1.2.1 and 1.2.2.
+with the workspace and lockfile in mobile releases 1.2.1 through 1.2.3.
+
+Expo 1.2.3 pins node-forge 1.7.0 and updates both js-yaml majors to
+3.15.3 and 4.3.3. To adopt this repair in an existing project, review
+the exact workspace override and dependency paths against the matching
+starter. Use a provider that admits the new profile and verify the frozen
+restore, audit, SDK checks and both platform exports.
 
 To adopt the [parse5 repair](https://github.com/advisories/GHSA-wp8c-jm64-5g84)
 in an existing project, review the matching 1.2.2 changes first. For static
@@ -112,7 +118,7 @@ Android-first; iOS results must be recorded only when actually executed.
 ## Adapting a starter to another product
 
 For new projects select exact version `1.2.1` of `fastapi-postgres`, `notes`,
-or `notes-postgres`. Use `1.2.2` for `expo-notes` and `expo-development-notes`.
+or `notes-postgres`. Use `1.2.3` for `expo-notes` and `expo-development-notes`.
 Older explicit versions remain reproducible. Existing checkouts need reviewed
 source changes and keep their creation receipts. Never edit a published release.
 
@@ -236,7 +242,7 @@ Never prune the shared container store. Images are reusable check caches.
 For an explicitly unpublished successor release only:
 
 ```bash
-python scripts/seal-quality-releases.py --version 1.2.2 --baseline origin/main
+python scripts/seal-quality-releases.py --version 1.2.3 --baseline origin/main
 git add config/templates templates/apps/releases scripts
 python scripts/check-template-releases.py --baseline origin/main
 ```

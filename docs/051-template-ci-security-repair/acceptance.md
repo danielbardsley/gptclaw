@@ -100,3 +100,16 @@ Baseline release immutability passed against `9915c08`. All 29 quality
 tests passed, including explicit retirement and successor routing.
 See [PR #143](https://github.com/danielbardsley/gptclaw/pull/143) for
 the generated verification results. No installed provider was changed.
+
+## 1 January 2027 · Expo 1.2.3
+
+[The failing matrix](https://github.com/danielbardsley/gptclaw/actions/runs/53145825131)
+and [private application jobs](https://github.com/danielbardsley/gptclaw/actions/runs/53145825164)
+exercised the old Expo 1.2.2 releases. A local audit found eight high
+findings across node-forge and js-yaml. Both distinct successor lockfiles
+passed frozen lock validation with scripts disabled in the pinned Node
+24.21.0 and pnpm 12.10.1 container. Each security check reported one low,
+six moderate, zero high and zero critical findings with no exceptions.
+The baseline catalogue comparison, focused dependency tests, 29 quality tests
+and two diagnostic tests passed. Full generated and integration outcomes
+belong to the final PR checks. No installed provider or existing app changed.

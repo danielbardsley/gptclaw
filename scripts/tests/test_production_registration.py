@@ -70,6 +70,102 @@ class Registration(unittest.TestCase):
         self.assertEqual(len(inventory.assets(ledger, "bootstrap")), 54)
         self.assertEqual(len(inventory.assets(ledger, "foundation")), 3)
 
+    def test_github_issuer_only_once_without_project_or_private_github_inputs(self):
+        seal = launch.digest(self.ledger)
+        packet = self.packet("github-issuer")
+        self.assertEqual((packet["selected"], packet["change"]), ("", {}))
+        evidence = packet["evidence"]
+        for field in ("bootstrap_no_change", "foundation_no_change"):
+            bad = copy.deepcopy(packet)
+            del bad["evidence"]["checks"][field]
+            with self.assertRaises(launch.Blocked):
+                registration.validate(bad, seal, dt.datetime.now(dt.UTC))
+        for field, value in [("hcp_used", 490), ("release_sha", SHA), ("workspace_id", "ws-product"),
+                             ("terminal_run", "run-product")]:
+            with self.assertRaises(launch.Blocked):
+                registration.validate(dict(packet, evidence=dict(evidence, **{field: value})), seal, dt.datetime.now(dt.UTC))
+        evidence["hcp_used"] = 489  # Ten reserved plus the issuer exactly fill the account.
+        managed = registration.validate(packet, seal, dt.datetime.now(dt.UTC))
+        self.assertEqual(managed, dict(self.ledger, github_issuer="managed", generation=1))
+        for ledger, key, change in [(managed, "", {}), (self.active(), "", {}), (self.ledger, "alpha", {}),
+                                    (self.ledger, "", {"audience": "other"})]:
+            with self.assertRaises(launch.Blocked):
+                inventory.advance(ledger, "github-issuer", key, change)
+        with self.assertRaises(launch.Blocked):
+            inventory.validate(dict(managed, github_issuer="external"))
+        client = Mock()
+        client.api.return_value = {"data": {"id": "sv-bootstrap", "relationships":
+                                   {"run": {"data": {"id": "run-prior"}}}}}
+        with patch.dict(os.environ), patch.object(registration.continuation, "execute") as execute:
+            registration.execute(client, packet, "plan", "", REPO, SHA, seal)
+        _, _, context, payload, files, expected = execute.call_args.args
+        release.check_archive(payload, files)
+        self.assertNotIn("bootstrap/aliases.tf.json", files)
+        self.assertEqual(context["sensitive_inputs"], [])
+        self.assertEqual(expected, {**dict.fromkeys(registration.continuation.BOOTSTRAP, "no-op"),
+                                    registration.continuation.GITHUB_ISSUER: "create"})
+        later = inventory.package(managed, "publisher", "alpha", self.project, self.setup["account"])
+        self.assertEqual(later[-1][registration.continuation.GITHUB_ISSUER], "no-op")
+
+    def test_account_only_cli_baselines_confirmation_and_clean_refresh(self):
+        settings = dict(self.setup, selected="", project={})
+        seal = launch.digest(self.ledger)
+        steps = []
+        names = set()
+
+        def gh(*args, data=None):
+            nonlocal seal
+            if args[:2] == ("variable", "set"):
+                seal = args[-1]
+            elif args[:2] == ("variable", "get"):
+                return "true" if args[2] == "REGISTRATION_ENABLED" else seal
+            elif args[:2] == ("secret", "set"):
+                names.add(args[2])
+            elif args[:2] == ("secret", "delete"):
+                names.remove(args[2])
+            else:
+                self.fail("unexpected GitHub operation")
+
+        def result(repo, operation, packet, sha, review=""):
+            phase = packet["phase"]
+            steps.append((phase, operation))
+            if phase == "github-issuer":
+                if operation == "plan":
+                    return "review-required", RECEIPT
+                self.assertEqual(review, RECEIPT)
+                return "deployed-unverified", RECEIPT
+            self.assertEqual(operation, "plan")
+            return "no-change", launch.digest(packet)
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(enrol, "gh", side_effect=gh),
+            patch.object(enrol.access_window, "capture", return_value=self.anchors),
+            patch.object(enrol.access_window, "check", side_effect=[set()] + [
+                name for _ in range(4) for name in ({registration.TOKEN}, enrol.access_window.NAMES, {registration.TOKEN})
+            ]),
+            patch.object(enrol.access_window, "window"),
+            patch.object(enrol, "result", side_effect=result),
+            patch.object(enrol, "api", return_value={"sha": SHA}),
+            patch.object(enrol, "repository") as product,
+            patch("builtins.print"),
+            patch("builtins.input", side_effect=["github-issuer", "APPLY", "ACCEPT"]),
+        ):
+            folder = Path(directory)
+            (folder / "setup.json").write_bytes(publication.encode(settings))
+            (folder / "inventory.json").write_bytes(publication.encode(self.ledger))
+            for operation in ("preflight", "register"):
+                with patch.object(sys, "argv", ["enrol.py", operation, directory, REPO]):
+                    enrol.main()
+            self.assertEqual(steps, [("bootstrap-check", "plan"), ("foundation-check", "plan"),
+                                     ("github-issuer", "plan"), ("github-issuer", "apply"), ("bootstrap-check", "plan")])
+            product.assert_not_called()
+            self.assertEqual(names, set())
+            self.assertFalse(list(folder.glob("export-*")))
+            updated = launch.read(folder / "inventory.json")
+            self.assertEqual(updated["github_issuer"], "managed")
+            self.assertEqual(seal, launch.digest(updated))
+
     def test_registry_limits_and_no_skipping(self):
         for change in [
             dict(cidr="10.1.0.0/16"), dict(cidr="10.2.0.0/24"), dict(cidr="10.2.0.3/16"),

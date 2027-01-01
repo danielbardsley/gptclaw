@@ -80,3 +80,14 @@ exact override profiles for previously published workspaces. Do not change
 the SDK, dependency age policy, audit threshold or default Next.js selection.
 Keep historical generation checks and direct retirement links. See the
 [adoption procedure](../../runbooks/manage-project-quality.md#select-and-inspect).
+
+## Expo dependency repair on PR #144
+
+Apply CI-001 through CI-003 to the four Expo families. In 1.2.3 use the
+exact [node-forge 1.7.0](https://github.com/digitalbazaar/forge/releases/tag/v1.7.0)
+override and refresh [js-yaml](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
+within each existing major to 3.15.3 and 4.3.3. Keep the SDK, scoped
+parser overrides, decoder patch, age policy and audit threshold unchanged.
+Earlier overrides remain valid for their existing workspaces. Retire the
+four 1.2.2 versions from active execution and keep historical generation
+and integrity checks. Preserve the full static 1.2.2 checks.

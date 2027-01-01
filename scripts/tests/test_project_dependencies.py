@@ -142,6 +142,24 @@ class DependencyTests(unittest.TestCase):
             deps.validate_workspace(workspace, context['policy'])
         self.assertFalse(self.calls)
 
+    def test_mobile_successor_pins_both_yaml_majors_and_the_exact_forge_override(self):
+        root = Path(app.create('forge-app', template='expo-react-native', template_version='1.2.3')['root'])
+        context = deps.context(root)
+        workspace = deps.yaml_documents(context['files']['pnpm-workspace.yaml'])[0]
+        self.assertEqual(workspace['overrides'], {**deps.MOBILE_PARSER_OVERRIDES, 'node-forge': '1.7.0'})
+        self.assertNotIn('minimumReleaseAgeExclude', workspace)
+        lock = deps.yaml_documents(context['files']['pnpm-lock.yaml'], 2)[1]
+        for section in ('packages', 'snapshots'):
+            self.assertEqual({key for key in lock[section] if key.startswith(('node-forge@', 'js-yaml@'))},
+                             {'node-forge@1.7.0', 'js-yaml@3.15.3', 'js-yaml@4.3.3'})
+        for override in ({'node-forge': '^1.7.0'}, {'node-forge': '1.4.6'}, {'js-yaml': '4.3.3'}):
+            edited = {**workspace, 'overrides': {**workspace['overrides'], **override}}
+            with self.subTest(change=override), self.assertRaises(app.AppError):
+                deps.validate_workspace(edited, context['policy'], mobile=True)
+        with self.assertRaises(app.AppError):
+            deps.validate_workspace(workspace, context['policy'])
+        self.assertFalse(self.calls)
+
     def test_mobile_patch_requires_exact_workspace_lock_and_file(self):
         root = Path(app.create('patched-app', template='expo-react-native', template_version='1.2.1')['root'])
         context = deps.context(root)

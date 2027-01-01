@@ -162,6 +162,12 @@ class Tests(unittest.TestCase):
         with self.assertRaises(app.AppError):self.apply()
         target.unlink();self.api.remote={'id':999}
         with self.assertRaises(app.AppError):self.new_plan()
+    def test_bootstrap_git_prevents_detached_maintenance_only_during_provisioning(self):
+        root = self.base/'bootstrap'
+        root.mkdir()
+        repos.git(root, 'init', '--initial-branch=main', '--template=')
+        self.assertEqual(repos.git(root, 'config', '--bool', '--get', 'maintenance.auto'), b'false\n')
+        self.assertNotIn('maintenance', (root/'.git/config').read_text())
     def test_success_real_git_history_provenance_and_only_initial_pr(self):
         receipt=self.apply();root=self.projects/'sample'
         self.assertEqual(receipt['state'],'repository-ready');self.assertEqual(len(self.api.prs),1)

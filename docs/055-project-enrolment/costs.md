@@ -34,7 +34,11 @@ account for 14 counted instances across 16 addresses after excluding two
 Use the current [organisation Usage report](https://developer.hashicorp.com/terraform/cloud-docs/overview/estimate-cost)
 for `hcp_used`, including Dev and every other workspace. Record separately
 reserved growth in `other_growth`. The [preflight](../../templates/production/v1/enrol.py)
-reserves **42 more** for a new project. The [inventory](../../templates/production/v1/inventory.py)
+reserves **42 more** for a new project. For an account missing the
+GitHub issuer, budget **one** additional managed resource once across
+all projects, for 43 total additions through the first demonstration.
+Recheck usage after that separate window. Include the issuer in
+`other_growth` only until the usage report counts it. The [inventory](../../templates/production/v1/inventory.py)
 includes 16 GitHub variables, 15 IAM resources, seven HCP resources, the
 secret and its version. Add one ECR repository and one log group. If
 resuming an interrupted registration, reserve the outstanding portion

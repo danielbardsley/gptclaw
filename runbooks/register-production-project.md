@@ -33,7 +33,9 @@ credentials into command arguments.
    Preserve workspace IDs, remote execution, manual apply, Terraform
    1.16.5, private state, no destroy plans, no triggers, no inherited
    variables and directories `bootstrap` and `foundation`.
-2. Verify both existing AWS OIDC issuers and their audiences. Check the
+2. Verify the HCP and GitHub OIDC issuers and their audiences. If GitHub
+   alone is absent, follow [the issuer procedure](#add-a-missing-github-issuer)
+   before App setup. For project registration check the
    actual private GitHub subject format, DNS ownership, region, resource
    availability, IAM limits, HCP usage and account budget against live
    records. Review the [grants](../templates/production/v1/enrolment/bootstrap/project/policies.tf)
@@ -74,6 +76,55 @@ only to temporary account administration. For the initial inventory, set
 its environment **variable** `ENROLMENT_INVENTORY_SHA256` to the printed
 fingerprint. On later runs compare it with the accepted fingerprint.
 Never reset this value to work around a mismatch.
+
+## Add a missing GitHub issuer
+
+Skip this section if the compatible GitHub issuer already exists. Leave its
+ownership unchanged. Stop on a wrong audience, access denial or uncertain
+result. Only a confirmed `NoSuchEntity` for the GitHub provider in the
+approved account can justify this separate change. Verify
+`app.terraform.io` still accepts `aws.workload.identity`. Check for existing
+role trust policies referencing `token.actions.githubusercontent.com`
+and resolve any matches before enabling the issuer.
+
+1. Use the initial, complete, generation-zero account inventory from step 4.
+   For this window use the same setup format with `"selected": ""` and
+   `"project": {}`. Supply the verified account fields, HCP usage and
+   reserved growth. Skip the App and product steps. Run the preflight above
+   and seal the initial inventory. One additional HCP resource is needed.
+   Keep the registration switch off until the window is authorised.
+2. On the owner's workstation generate the [session policy](../templates/production/v1/issuer_access.py)
+   in an existing private folder. In PowerShell, `$private` is its absolute
+   path and `$account` is the verified account ID from the non-root sign-in.
+
+   ```powershell
+   $policyPath = Join-Path $private ('issuer-' + [guid]::NewGuid().ToString('N') + '.json')
+   $account | py -3.12 -B templates/production/v1/issuer_access.py $policyPath
+   if ($LASTEXITCODE -ne 0) { throw 'Check the account and private directory.' }
+   ```
+
+   Review the policy privately. It allows the existing foundation IAM
+   reads plus creation and tagging of the exact GitHub issuer with the
+   administrative tags. It cannot add roles, delete providers or change
+   audiences. Use this file as the scope for the approved temporary AWS
+   session only. Do not reuse it for project registration.
+3. Follow [the access steps](#open-a-bounded-registration-window) below
+   without GitHub variable tokens or signing keys. Select `github-issuer`.
+   Expect no changes to the original 14 bootstrap and two foundation
+   addresses. In the subsequent bootstrap plan expect **one addition,
+   zero changes and zero destroys**. Verify the URL
+   `https://token.actions.githubusercontent.com`, only `sts.amazonaws.com`
+   as the audience, and tags `ManagedBy=Terraform`, `Scope=administration`.
+   Reject imports, other changes or a different issuer. Confirm that
+   exact plan through the helper only.
+4. Before `ACCEPT`, independently read back the expected issuer ARN,
+   audience and tags in the approved account. The helper records ownership
+   in the inventory, runs a final bootstrap check with 15 unchanged addresses,
+   then closes its window. [Remove temporary access](#close-or-recover)
+   immediately. If the check fails, preserve the accepted inventory and
+   reconcile by observation. Never recreate, import or delete the provider
+   to recover. Recheck HCP usage and retain the new inventory when filling
+   in project details in `setup.json` for a separate registration window.
 
 ## Open a bounded registration window
 
@@ -127,7 +178,7 @@ expected at any phase.
 
 | Selection | Expected effect and next action |
 |---|---|
-| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. For the first project verify 14 and 2 retained addresses respectively, including the unchanged budget and every recipient. Selecting `publisher` runs any missing checks automatically. |
+| `bootstrap-check` and `foundation-check` | A real no-change plan for each state. For the first project verify 14 and 2 retained addresses respectively, including the unchanged budget and every recipient. Selecting `github-issuer` or `publisher` runs missing checks automatically. |
 | `publisher` | At the pause, provide sensitive `TF_VAR_github_tokens` including variable writes for the selected repository, and sensitive `TF_VAR_publisher_keys` as a JSON map from the selected key to its App signing key. Review eight additions. Remove the one-time key input immediately after apply and reduce the setup token to reads. Push only the provisional export using the [private procedure](deploy-enrolled-project.md#prepare-the-private-repository). |
 | `connect` | Verify 11 additions for the VCS workspace, settings, notification, role bindings and two deny-only deployment roles with boundaries. Keep the connected export local until initialisation finishes. |
 | `initialize` | Confirm one built-in provisional marker against the exact generated VCS commit through Actions. Now push the connected export once. Prove one automatic in-place marker change, terminal HCP feedback and the [failure cases](deploy-enrolled-project.md#check-whether-hcp-can-report-completion). Stop here if the integration cannot supply the evidence. |
