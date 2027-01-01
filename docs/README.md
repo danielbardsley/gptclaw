@@ -377,6 +377,13 @@ interfaces; existing accepted slices remain valid. QLT-010 stays optional.
   [Deployment](../runbooks/deploy-enrolled-project.md) ·
   [Evidence](055-project-enrolment/acceptance.md)
 
+- **056 — Shared AWS production for small applications (PRD-014, Draft):**
+  [Specification](056-shared-production/spec.md) ·
+  [Technical design](056-shared-production/technical-design.md) ·
+  [Monthly costs](056-shared-production/technical-design.md#monthly-aws-costs) ·
+  [Tasks](056-shared-production/tasks.md) ·
+  [Acceptance tracking](056-shared-production/acceptance.md)
+
 ## Android application evidence
 
 [Fieldnotes build and preview evidence](049-android-installable-builds/acceptance.md) covers the October pilot. Its [build plan](049-android-installable-builds/spec.md)
